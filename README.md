@@ -37,7 +37,7 @@ Ajudantes para Arch Linux no **Samsung Galaxy Book S** (Intel Lakefield), focado
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
-| Rede | Bluetooth | ⚠️ Não testado | módulos carregados, sem teste funcional |
+| Rede | Bluetooth | ✅ Funciona | pareado e conectado ao celular `realme C71` (`8C:93:8B:67:4A:18`) |
 | Sensores | ISH / `hid_sensor_custom` | ⚠️ Carregado, sem evento de tampa | valores estáticos ao abrir/fechar |
 | Sensores | Camera lens cover (`event6`) | ⚠️ Sem eventos | switch enumerado, mas não dispara |
 
