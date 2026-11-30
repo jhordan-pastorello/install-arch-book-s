@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installer for the Samsung Galaxy Book S lid/suspend helpers.
+# Instalador dos ajudantes de tampa/suspensão do Samsung Galaxy Book S.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,7 +10,7 @@ SRC_DIR="/usr/src/${SRC_NAME}-${SRC_VERSION}"
 log() { printf '\n==> %s\n' "$*"; }
 
 if [[ $EUID -ne 0 ]]; then
-  echo "Run this script as root: sudo ./install.sh" >&2
+  echo "Rode este script como root: sudo ./install.sh" >&2
   exit 1
 fi
 
@@ -19,55 +19,55 @@ KDIR="/lib/modules/${KVER}/build"
 
 log "Kernel: ${KVER}"
 if [[ ! -d "$KDIR" ]]; then
-  echo "Missing kernel headers at ${KDIR}." >&2
-  echo "Install the headers matching your running kernel, then reboot into that kernel." >&2
-  echo "Do NOT run a blind sysupgrade here: this setup was validated on 7.3.6-arch1-1." >&2
+  echo "Faltam os headers do kernel em ${KDIR}." >&2
+  echo "Instale os headers da versão exata do kernel em uso e reinicie nesse kernel." >&2
+  echo "NÃO faça um sysupgrade cego aqui: isto foi validado em 7.3.6-arch1-1." >&2
   exit 1
 fi
 
 for tool in make gcc dkms; do
   if ! command -v "$tool" >/dev/null 2>&1; then
-    log "Installing missing tool: ${tool}"
+    log "Instalando ferramenta faltando: ${tool}"
     pacman -S --needed --noconfirm "$tool"
   fi
 done
 
-log "Installing patched acpi_call source to ${SRC_DIR}"
+log "Instalando o source corrigido do acpi_call em ${SRC_DIR}"
 install -d -m 755 "$SRC_DIR"
 install -m 644 "$REPO_DIR/files/acpi_call.c" "$SRC_DIR/acpi_call.c"
 install -m 644 "$REPO_DIR/files/Makefile" "$SRC_DIR/Makefile"
 install -m 644 "$REPO_DIR/files/dkms.conf" "$SRC_DIR/dkms.conf"
 
-log "Registering, building and installing the DKMS module"
+log "Registrando, compilando e instalando o módulo DKMS"
 dkms remove -m "$SRC_NAME" -v "$SRC_VERSION" --all >/dev/null 2>&1 || true
 dkms add -m "$SRC_NAME" -v "$SRC_VERSION"
 dkms build -m "$SRC_NAME" -v "$SRC_VERSION"
 dkms install -m "$SRC_NAME" -v "$SRC_VERSION" --force
 
-log "Loading acpi_call at boot"
+log "Carregando o acpi_call no boot"
 install -d -m 755 /etc/modules-load.d
 printf 'acpi_call\n' > /etc/modules-load.d/acpi_call.conf
 modprobe acpi_call
 
-log "Installing lid control helper"
+log "Instalando o helper de controle da tampa"
 install -m 755 "$REPO_DIR/files/galaxybook-lidctl" /usr/local/bin/galaxybook-lidctl
 
-log "Installing resume hook"
+log "Instalando o hook de resume"
 install -m 755 "$REPO_DIR/files/galaxybook-lid-sleep-hook" \
   /usr/lib/systemd/system-sleep/galaxybook-lid
 
-log "Installing logind drop-in"
+log "Instalando o drop-in do logind"
 install -d -m 755 /etc/systemd/logind.conf.d
 install -m 644 "$REPO_DIR/files/10-lid.conf" /etc/systemd/logind.conf.d/10-lid.conf
 systemctl reload systemd-logind || true
 
 if [[ ! -e /proc/acpi/call ]]; then
-  echo "ERROR: /proc/acpi/call was not created." >&2
+  echo "ERRO: /proc/acpi/call não foi criado." >&2
   exit 1
 fi
 
-log "Done"
-echo "Kernel: ${KVER} (unchanged)"
-echo "Test with: galaxybook-lidctl status"
-echo "Suspend via lid path: galaxybook-lidctl close"
-echo "WARNING: physical lid close still does not emit an event on this hardware."
+log "Pronto"
+echo "Kernel: ${KVER} (sem alteração)"
+echo "Teste com: galaxybook-lidctl status"
+echo "Suspender pelo caminho da tampa: galaxybook-lidctl close"
+echo "ATENÇÃO: fechar a tampa fisicamente ainda não gera evento neste hardware."

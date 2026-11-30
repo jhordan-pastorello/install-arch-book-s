@@ -1,27 +1,27 @@
-# Diagnostics
+# Diagnósticos
 
-Evidence collected on the Samsung Galaxy Book S running `7.3.6-arch1-1`.
+Evidências coletadas no Samsung Galaxy Book S com `7.3.6-arch1-1`.
 
-## Kernel-visible signals that do NOT change on physical lid close
+## Sinais visíveis para o kernel que NÃO mudam ao fechar a tampa fisicamente
 
-| Source | Result |
+| Fonte | Resultado |
 | --- | --- |
-| `/proc/acpi/button/lid/LID0/state` | Always `open` |
-| `/dev/input/event0` (Lid Switch) | No events |
-| `/dev/input/event4` (Intel HID events) | No events |
-| `/dev/input/event6` (camera lens cover) | No events |
-| `/dev/input/event8` (gpio-keys) | No events |
-| `/dev/hidraw3` (ISH sensor hub) | No reports |
-| Backlight / `bl_power` / DSI connector | Constant |
-| ISH sensor sysfs values | Constant |
-| `HALL`, `LIDS`, `LSTE` via `acpi_call` | Constant |
-| `/proc/acpi/wakeup` | No `LID` entry |
+| `/proc/acpi/button/lid/LID0/state` | Sempre `open` |
+| `/dev/input/event0` (Lid Switch) | Nenhum evento |
+| `/dev/input/event4` (Intel HID events) | Nenhum evento |
+| `/dev/input/event6` (camera lens cover) | Nenhum evento |
+| `/dev/input/event8` (gpio-keys) | Nenhum evento |
+| `/dev/hidraw3` (sensor hub ISH) | Nenhum report |
+| Backlight / `bl_power` / conector DSI | Constantes |
+| Valores do sensor ISH via sysfs | Constantes |
+| `HALL`, `LIDS`, `LSTE` via `acpi_call` | Constantes |
+| `/proc/acpi/wakeup` | Sem entrada `LID` |
 
-The screen turns off near full close, but that is handled by EC/firmware without a Linux notification.
+A tela apaga perto do fechamento total, mas isso é tratado pelo EC/firmware sem notificação ao Linux.
 
-## ACPI path that DOES work
+## Caminho ACPI que FUNCIONA
 
-Decoded DSDT:
+DSDT decodificada:
 
 ```asl
 Method (_LID, 0, NotSerialized)
@@ -40,7 +40,7 @@ Method (UNLS, 0, Serialized)
 }
 ```
 
-`HIDW()` handles `_DSM` Arg2 == 2:
+`HIDW()` trata o `_DSM` com Arg2 == 2:
 
 ```asl
 \_SB.PCI0.ISHD.LSTE = Arg3
@@ -48,29 +48,29 @@ Method (UNLS, 0, Serialized)
 ```
 
 UUID: `1730e71d-e5dd-4a34-be57-4d76b6a2fe37`
-ACPI buffer bytes (little endian): `1de73017dde5344abe574d76b6a2fe37`
+Buffer ACPI em bytes (little endian): `1de73017dde5344abe574d76b6a2fe37`
 
-Calling:
+Chamando:
 
 ```text
 \_SB.PCI0.ISHD._DSM b1de73017dde5344abe574d76b6a2fe37 0 2 0
 ```
 
-sets `LSTE=0`, produces `Lid closed` in journald and suspends through logind.
-Arg3 = `1` restores `open`.
+seta `LSTE=0`, gera `Lid closed` no journald e suspende via logind.
+Com Arg3 = `1`, restaura para `open`.
 
-## acpi_call patch
+## Patch do acpi_call
 
-The upstream `mkottman/acpi_call` source needs two changes for modern kernels:
+O source original do `mkottman/acpi_call` precisa de duas mudanças em kernels recentes:
 
-1. Include `<linux/acpi.h>` instead of `<acpi/acpi.h>`.
-2. Use `struct proc_ops` with `.proc_read` / `.proc_write` instead of `struct file_operations`.
+1. Incluir `<linux/acpi.h>` em vez de `<acpi/acpi.h>`.
+2. Usar `struct proc_ops` com `.proc_read` / `.proc_write` em vez de `struct file_operations`.
 
-The vendored `files/acpi_call.c` already contains these fixes.
+O `files/acpi_call.c` incluído já contém essas correções.
 
-## Related notes
+## Observações
 
-- Power button suspend works.
-- GNOME idle suspend works.
-- s2idle wakes on normal interrupts (keyboard/network), not specifically on lid open.
-- Kernel version, UFS HS-G3/DKMS and display stack were left untouched.
+- Suspensão pelo botão power funciona.
+- Suspensão por inatividade do GNOME funciona.
+- s2idle acorda com interrupções normais (teclado/rede), não especificamente com a tampa.
+- Versão do kernel, UFS HS-G3/DKMS e stack de display foram mantidos.

@@ -1,34 +1,53 @@
 # Install Arch Book S
 
-Arch Linux setup helpers for the **Samsung Galaxy Book S** (Intel Lakefield), focused on the lid/suspend behavior.
+Ajudantes para Arch Linux no **Samsung Galaxy Book S** (Intel Lakefield), focados no comportamento de tampa/suspensão.
 
-> **Read this first:** on this machine the physical lid switch does **not** generate any kernel-visible event.
-> Closing the lid turns the panel off at EC/firmware level, but `/proc/acpi/button/lid/LID0/state`,
-> input devices, backlight, DRM and the ISH sensor values all stay unchanged. Therefore automatic
-> suspend on physical lid close is **not possible** here without firmware/EC support.
+> **Leia isso primeiro:** nesta máquina a tampa física **não gera nenhum evento visível para o kernel**.
+> Fechar a tampa apaga o painel na camada EC/firmware, mas `/proc/acpi/button/lid/LID0/state`,
+> dispositivos de input, backlight, DRM e os valores do sensor ISH ficam inalterados. Portanto,
+> a suspensão automática ao fechar a tampa fisicamente **não é possível** aqui sem suporte do firmware/EC.
 >
-> What this repository provides is a reliable way to drive the **same logind lid-suspend path**
-> on demand through ACPI, plus everything needed to survive suspend/resume and kernel updates.
+> O que este repositório oferece é uma forma confiável de acionar o **mesmo caminho de suspensão por tampa do logind**
+> sob demanda via ACPI, além de tudo o que é necessário para sobreviver a suspend/resume e atualizações de kernel.
 
-## What is included
+## Status do que funciona e do que ficou sem
 
-- Patched `acpi_call` kernel module (DKMS) for recent Arch kernels.
-- `galaxybook-lidctl` — sets the ACPI lid state to open/closed.
-- A systemd sleep hook that restores the lid state to "open" after resume.
-- A systemd-logind drop-in that requests suspend on lid events.
-- Installer and uninstaller.
+| Item | Status | Detalhe |
+| --- | --- | --- |
+| Suspensão pelo botão power | ✅ Funciona | Journal mostra `Power key pressed short` → `suspend` |
+| Suspensão por inatividade (GNOME) | ✅ Funciona | configurada em 900 s na AC |
+| `galaxybook-lidctl close` | ✅ Funciona | ACPI `_DSM` → `Lid closed` → logind → s2idle |
+| `galaxybook-lidctl open` | ✅ Funciona | restaura `LSTE=1` / `Lid open` |
+| `galaxybook-lidctl status` | ✅ Funciona | lê `/proc/acpi/button/lid/LID0/state` |
+| Hook de resume | ✅ Funciona | devolve `lid=open` após acordar |
+| Acordar com teclado/rede | ✅ Funciona | s2idle acorda por interrupção normal |
+| Kernel `7.3.6-arch1-1` | ✅ Mantido | sem atualização |
+| UFS HS-G3 / DKMS | ✅ Mantido | estratégia do `lakefield-kernel-fixes` não aplicada |
+| Display / i915 | ✅ Mantido | sem mudança |
+| `HandleLidSwitch=suspend` no logind | ⚠️ Configurado, sem efeito | o kernel nunca recebe o evento da tampa |
+| Suspensão automática ao fechar a tampa | ❌ Não funciona | nenhum sinal de hardware chega ao kernel |
+| Acordar ao abrir a tampa | ❌ Não funciona | sem `LID` em `/proc/acpi/wakeup` e sem notify |
+| Câmera interna | ❌ Fora de escopo | abandonada por pedido |
 
-## Tested environment
+## O que está incluído
 
-| Item | Value |
+- Módulo `acpi_call` corrigido e via DKMS para kernels Arch recentes.
+- `galaxybook-lidctl` — define o estado da tampa como aberto/fechado.
+- Hook do systemd que restaura o estado da tampa para "aberta" após o resume.
+- Drop-in do systemd-logind que pede suspensão em eventos de tampa.
+- Instalador e desinstalador.
+
+## Ambiente testado
+
+| Item | Valor |
 | --- | --- |
-| Device | Samsung Galaxy Book S |
+| Aparelho | Samsung Galaxy Book S |
 | Kernel | `7.3.6-arch1-1` |
-| Distro | Arch Linux |
+| Distribuição | Arch Linux |
 | Desktop | GNOME (s2idle) |
-| UFS / display | untouched |
+| UFS / display | intactos |
 
-## Install
+## Instalação
 
 ```bash
 git clone https://github.com/jhordan-pastorello/install-arch-book-s.git
@@ -36,32 +55,30 @@ cd install-arch-book-s
 sudo ./install.sh
 ```
 
-The installer:
+O instalador:
 
-1. Checks that matching kernel headers are available (it does **not** upgrade the kernel).
-2. Installs/builds `acpi_call` via DKMS from the vendored, patched source.
-3. Loads the module at boot through `/etc/modules-load.d/acpi_call.conf`.
-4. Installs `/usr/local/bin/galaxybook-lidctl`.
-5. Installs `/usr/lib/systemd/system-sleep/galaxybook-lid`.
-6. Installs `/etc/systemd/logind.conf.d/10-lid.conf` and reloads logind.
+1. Verifica se os headers do kernel estão disponíveis (ele **não** atualiza o kernel).
+2. Instala/compila o `acpi_call` via DKMS a partir do source incluído e corrigido.
+3. Carrega o módulo no boot via `/etc/modules-load.d/acpi_call.conf`.
+4. Instala `/usr/local/bin/galaxybook-lidctl`.
+5. Instala `/usr/lib/systemd/system-sleep/galaxybook-lid`.
+6. Instala `/etc/systemd/logind.conf.d/10-lid.conf` e recarrega o logind.
 
-No UFS, display, i915 or kernel-version changes are made.
+Nenhuma alteração em UFS, display, i915 ou versão do kernel.
 
-## Usage
+## Uso
 
 ```bash
 sudo galaxybook-lidctl status
-sudo galaxybook-lidctl close   # sets LSTE=0, notifies LID0, logind suspends
-sudo galaxybook-lidctl open    # sets LSTE=1, restores "lid open"
+sudo galaxybook-lidctl close   # seta LSTE=0, notifica LID0, logind suspende
+sudo galaxybook-lidctl open    # seta LSTE=1, restaura "tampa aberta"
 ```
 
-After resume, the sleep hook runs `galaxybook-lidctl open` automatically, so the next
-`close` call works again.
+Após o resume, o hook devolve automaticamente o estado para `open`, então o próximo `close` funciona de novo.
 
-> The machine will suspend immediately after `close`. Wake it with the power button or
-> keyboard as usual.
+> A máquina suspende imediatamente após `close`. Acorde com o botão power ou teclado, como de costume.
 
-## Verification
+## Verificação
 
 ```bash
 cat /proc/acpi/button/lid/LID0/state
@@ -70,30 +87,29 @@ dkms status | grep acpi_call
 lsmod | grep acpi_call
 ```
 
-## Uninstall
+## Desinstalação
 
 ```bash
 sudo ./uninstall.sh
 ```
 
-This removes the module, helper, sleep hook, logind drop-in and DKMS entry. It does not
-change the kernel, UFS or display configuration.
+Remove o módulo, helper, hook, drop-in do logind e a entrada DKMS. Não altera kernel, UFS nem display.
 
-## Why automatic lid close does not work
+## Por que fechar a tampa não funciona automaticamente
 
-Diagnostics performed on the device:
+Diagnósticos feitos no aparelho:
 
-- `/proc/acpi/button/lid/LID0/state` stays `open` with the lid physically closed.
-- No events from `event0` (Lid Switch), `event4` (Intel HID events),
-  `event6` (camera lens cover), `event8` (gpio-keys) or `hidraw3` (ISH).
-- Backlight, `bl_power`, DSI connector status and ISH sensor sysfs values stay constant.
-- DSDT `_LID` gates on `HALL` and returns `LIDS` from `ISHD.LSTE`.
-  `HALL`, `LIDS` and `LSTE` do not change on physical close.
-- `/proc/acpi/wakeup` has no `LID` entry.
+- `/proc/acpi/button/lid/LID0/state` fica `open` mesmo com a tampa fechada.
+- Nenhum evento em `event0` (Lid Switch), `event4` (Intel HID events),
+  `event6` (camera lens cover), `event8` (gpio-keys) ou `hidraw3` (ISH).
+- Backlight, `bl_power`, conector DSI e valores do sensor ISH ficam constantes.
+- A DSDT `_LID` depende de `HALL` e retorna `LIDS` vinda de `ISHD.LSTE`.
+  `HALL`, `LIDS` e `LSTE` não mudam ao fechar fisicamente.
+- `/proc/acpi/wakeup` não tem entrada `LID`.
 
-The panel-off behavior near full close is handled by EC/firmware without notifying Linux.
-A future EC/BIOS or kernel driver fix would be required for true automatic lid suspend.
+O apagamento da tela perto do fechamento total é feito pelo EC/firmware sem notificar o Linux.
+Seria preciso um conserto de EC/BIOS ou de um driver do kernel para ter suspensão real por tampa.
 
-## License
+## Licença
 
-MIT — see [LICENSE](LICENSE).
+MIT — veja [LICENSE](LICENSE).
