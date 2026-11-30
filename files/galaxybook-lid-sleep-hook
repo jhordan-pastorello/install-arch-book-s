@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# systemd sleep hook: restore the lid state to "open" after resume.
+if [[ "${1:-}" == "post" ]]; then
+  /usr/local/bin/galaxybook-lidctl open >/dev/null 2>&1 || true
+fi

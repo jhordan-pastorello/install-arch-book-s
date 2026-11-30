@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Controls the fake lid state through the ISH ACPI _DSM method.
+# Usage: galaxybook-lidctl {open|close|status}
+set -euo pipefail
+
+UUID="1de73017dde5344abe574d76b6a2fe37"
+
+call() {
+  if [[ ! -w /proc/acpi/call ]]; then
+    echo "acpi_call is not available (/proc/acpi/call missing)" >&2
+    exit 1
+  fi
+  printf '%s' "$1" > /proc/acpi/call
+  head -c 120 /proc/acpi/call | tr -d '\0'
+  printf '\n'
+}
+
+case "${1:-}" in
+  open)   call "\\_SB.PCI0.ISHD._DSM b${UUID} 0 2 1" ;;
+  close)  call "\\_SB.PCI0.ISHD._DSM b${UUID} 0 2 0" ;;
+  status) cat /proc/acpi/button/lid/LID0/state ;;
+  *)
+    echo "Usage: $0 {open|close|status}" >&2
+    exit 2
+    ;;
+esac
