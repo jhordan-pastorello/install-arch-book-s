@@ -10,24 +10,36 @@ Ajudantes para Arch Linux no **Samsung Galaxy Book S** (Intel Lakefield), focado
 > O que este repositório oferece é uma forma confiável de acionar o **mesmo caminho de suspensão por tampa do logind**
 > sob demanda via ACPI, além de tudo o que é necessário para sobreviver a suspend/resume e atualizações de kernel.
 
-## Status do que funciona e do que ficou sem
+## Status geral: suspensão, vídeo e hardware
 
-| Item | Status | Detalhe |
-| --- | --- | --- |
-| Suspensão pelo botão power | ✅ Funciona | Journal mostra `Power key pressed short` → `suspend` |
-| Suspensão por inatividade (GNOME) | ✅ Funciona | configurada em 900 s na AC |
-| `galaxybook-lidctl close` | ✅ Funciona | ACPI `_DSM` → `Lid closed` → logind → s2idle |
-| `galaxybook-lidctl open` | ✅ Funciona | restaura `LSTE=1` / `Lid open` |
-| `galaxybook-lidctl status` | ✅ Funciona | lê `/proc/acpi/button/lid/LID0/state` |
-| Hook de resume | ✅ Funciona | devolve `lid=open` após acordar |
-| Acordar com teclado/rede | ✅ Funciona | s2idle acorda por interrupção normal |
-| Kernel `7.3.6-arch1-1` | ✅ Mantido | sem atualização |
-| UFS HS-G3 / DKMS | ✅ Mantido | estratégia do `lakefield-kernel-fixes` não aplicada |
-| Display / i915 | ✅ Mantido | sem mudança |
-| `HandleLidSwitch=suspend` no logind | ⚠️ Configurado, sem efeito | o kernel nunca recebe o evento da tampa |
-| Suspensão automática ao fechar a tampa | ❌ Não funciona | nenhum sinal de hardware chega ao kernel |
-| Acordar ao abrir a tampa | ❌ Não funciona | sem `LID` em `/proc/acpi/wakeup` e sem notify |
-| Câmera interna | ❌ Fora de escopo | abandonada por pedido |
+| Área | Item | Status | Detalhe |
+| --- | --- | --- | --- |
+| Kernel | Versão `7.3.6-arch1-1` | ✅ Mantido | sem atualização ou troca de kernel |
+| Kernel | Headers + DKMS | ✅ Funciona | módulo `acpi_call` compila e carrega |
+| Armazenamento | UFS HS-G3 / DKMS | ✅ Mantido | estratégia do `lakefield-kernel-fixes` não aplicada |
+| Suspensão | Botão power | ✅ Funciona | `Power key pressed short` → `suspend` |
+| Suspensão | Inatividade do GNOME | ✅ Funciona | 900 s na AC |
+| Suspensão | `galaxybook-lidctl close` | ✅ Funciona | ACPI `_DSM` → `Lid closed` → logind → s2idle |
+| Suspensão | `galaxybook-lidctl open` | ✅ Funciona | restaura `LSTE=1` / `Lid open` |
+| Suspensão | `galaxybook-lidctl status` | ✅ Funciona | lê `/proc/acpi/button/lid/LID0/state` |
+| Suspensão | Hook de resume | ✅ Funciona | devolve `lid=open` após acordar |
+| Suspensão | Acordar por teclado/rede | ✅ Funciona | s2idle acorda por interrupção normal |
+| Tampa | Evento físico ao fechar | ❌ Não funciona | nenhum sinal chega ao kernel |
+| Tampa | `HandleLidSwitch=suspend` | ⚠️ Configurado, sem efeito | logind espera um evento que nunca acontece |
+| Tampa | Acordar ao abrir | ❌ Não funciona | sem entrada `LID` em `/proc/acpi/wakeup` |
+| Vídeo | Painel interno DSI | ✅ Funciona | `card1-DSI-1 = connected` |
+| Vídeo | Backlight | ✅ Funciona | `actual_brightness = 1963`, `max = 6400`, `bl_power = 0` |
+| Vídeo | i915 | ✅ Funciona | correção publicada na [issue](https://github.com/franke7777/galaxy-book-s-linux/issues/1) e no [gist](https://gist.github.com/jhordan-pastorello/2e39783bce1c770310b8ad96823d341b) |
+| Vídeo | Display externo DP/HDMI | ⚠️ Não testado | não houve teste físico nesta sessão |
+| Vídeo | Tela apaga ao fechar a tampa | ⚠️ EC/firmware | acontece, mas sem notificação ao Linux |
+| Câmera | Câmera interna / webcam | ❌ Não funciona | IPU4/ISH sem caminho funcional; abandonada a pedido |
+| Câmera | `CAMERA-STATUS.md` | ✅ Publicado | disponível no mesmo [gist](https://gist.github.com/jhordan-pastorello/2e39783bce1c770310b8ad96823d341b) |
+| Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
+| Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
+| Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
+| Rede | Bluetooth | ⚠️ Não testado | módulos carregados, sem teste funcional |
+| Sensores | ISH / `hid_sensor_custom` | ⚠️ Carregado, sem evento de tampa | valores estáticos ao abrir/fechar |
+| Sensores | Camera lens cover (`event6`) | ⚠️ Sem eventos | switch enumerado, mas não dispara |
 
 ## O que está incluído
 
