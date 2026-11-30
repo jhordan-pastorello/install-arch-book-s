@@ -1,0 +1,61 @@
+diff --git a/drivers/gpu/drm/i915/display/icl_dsi.c b/drivers/gpu/drm/i915/display/icl_dsi.c
+--- a/drivers/gpu/drm/i915/display/icl_dsi.c
++++ b/drivers/gpu/drm/i915/display/icl_dsi.c
+@@ -1149,6 +1149,57 @@
+ 	/* setup D-PHY timings */
+ 	gen11_dsi_setup_dphy_timings(encoder, crtc_state);
+ 
++	/*
++	 * Lakefield's D-PHY is a Modular Configurable D-PHY (MCD), a non-VPG
++	 * design with its own programming model (Lakefield PRM Vol 12, "MCD
++	 * Programming"). The ICL combo-PHY programming above lands on MCD
++	 * registers here: ICL's PORT_TX_DW5 aliases UDLN MST_SLV_INIT_CTL, and
++	 * the TX_DW writes zero DBBUDLN_TX_TIMING_CTL0/1. The lanes are then
++	 * left with no TX timing and nothing leaves the PHY - panel dark with
++	 * the backlight on, and no error anywhere because a video-mode DSI
++	 * panel has no link training and no acknowledgement.
++	 *
++	 * Restore the values the firmware programs, captured from a state in
++	 * which this panel does display (UEFI GOP, first i915 load after boot).
++	 * Lanes are NOT identical: lane 2 is the clock lane and has its own TX
++	 * timing, and lane 0 (data 0 / AUX) has TXRX_CTL bit 12 set.
++	 */
++	{
++		struct intel_display *display = to_intel_display(encoder);
++		static const struct {
++			u32 ctl, mst, t0, t1, t2, t3;
++		} mcd[5] = {
++			{ 0x00001c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08230505, 0x0a001711, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++		};
++		int lane;
++
++		/* CBBS: HS clock to left+right lanes, TX word clock /8 */
++		intel_de_write(display, _MMIO(0x162030), 0x0c518d00);
++
++		for (lane = 0; lane < 5; lane++) {
++			u32 b = 0x162280 + lane * 0x200;
++
++			/*
++			 * i915's ICL PORT_TX_DW2_GRP(PHY_A) is 0x162688, which is
++			 * this register for lane 2, and its swing/pre-emphasis
++			 * write leaves 0x18 there - the UDLN reset / TXLP latch
++			 * override bits. The firmware leaves it 0; a clock lane
++			 * held in reset means no clock and no image.
++			 */
++			intel_de_write(display, _MMIO(b + 0x08), 0x00000000);
++			intel_de_write(display, _MMIO(b + 0x10), mcd[lane].ctl);
++			intel_de_write(display, _MMIO(b + 0x14), mcd[lane].mst);
++			intel_de_write(display, _MMIO(b + 0x18), mcd[lane].t0);
++			intel_de_write(display, _MMIO(b + 0x1c), mcd[lane].t1);
++			intel_de_write(display, _MMIO(b + 0x20), mcd[lane].t2);
++			intel_de_write(display, _MMIO(b + 0x24), mcd[lane].t3);
++		}
++	}
++
+ 	/* enable DDI buffer */
+ 	gen11_dsi_enable_ddi_buffer(encoder);
+ 

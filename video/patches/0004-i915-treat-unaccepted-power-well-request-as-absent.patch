@@ -1,0 +1,31 @@
+diff --git a/drivers/gpu/drm/i915/display/intel_display_power_well.c b/drivers/gpu/drm/i915/display/intel_display_power_well.c
+--- a/drivers/gpu/drm/i915/display/intel_display_power_well.c
++++ b/drivers/gpu/drm/i915/display/intel_display_power_well.c
+@@ -357,6 +357,27 @@
+ 	/* Timeout for PW1:10 us, AUX:not specified, other PWs:20 us. */
+ 	if (intel_de_wait_for_set_ms(display, regs->driver,
+ 				     HSW_PWR_WELL_CTL_STATE(pw_idx), timeout)) {
++		u32 ctl = intel_de_read(display, regs->driver);
++
++		/*
++		 * Distinguish a real timeout from a power gate that does not
++		 * exist on this SKU. On Lakefield PW_2 never accepts its enable
++		 * request: HSW_PWR_WELL_CTL_REQ() reads back 0 immediately after
++		 * the write, while the other wells set REQ and STATE. A gate the
++		 * hardware refuses to even request is absent, and warning about
++		 * it only produces noise.
++		 *
++		 * Do not use SKL_FUSE_PG_DIST_STATUS for this test: it also reads
++		 * 0 for a gate that is merely powered off, and skipping on it
++		 * skipped the real PW_3/PW_4 and left the display unpowered.
++		 */
++		if (!(ctl & HSW_PWR_WELL_CTL_REQ(pw_idx))) {
++			drm_dbg_kms(display->drm,
++				    "%s: enable request not accepted, gate absent on this SKU\n",
++				    intel_power_well_name(power_well));
++			return;
++		}
++
+ 		drm_dbg_kms(display->drm, "%s power well enable timeout\n",
+ 			    intel_power_well_name(power_well));
+ 

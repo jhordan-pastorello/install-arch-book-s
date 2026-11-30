@@ -1,0 +1,245 @@
+diff --git a/drivers/gpu/drm/i915/i915_pci.c b/drivers/gpu/drm/i915/i915_pci.c
+--- a/drivers/gpu/drm/i915/i915_pci.c
++++ b/drivers/gpu/drm/i915/i915_pci.c
+@@ -854,6 +854,18 @@
+ 	INTEL_CML_U_GT2_IDS(INTEL_VGA_DEVICE, &cml_gt2_info),
+ 	INTEL_ICL_IDS(INTEL_VGA_DEVICE, &icl_info),
+ 	INTEL_EHL_IDS(INTEL_VGA_DEVICE, &ehl_info),
++	/*
++	 * Lakefield GT2 (8086:9840).
++	 *
++	 * i915 has no Lakefield platform at all, so there is no "correct"
++	 * entry to add here - this impersonates a platform i915 already
++	 * supports. Elkhart Lake is the closest match: same Gen11 LP design,
++	 * no VCS2 video-enhance engine, 36-bit PPGTT. The GT frequency table
++	 * read back from Lakefield's own fuses comes out right with it
++	 * (RP1 200 MHz / RP0 500 MHz), which is the check that says the
++	 * impersonation is behaviourally correct rather than lucky.
++	 */
++	INTEL_VGA_DEVICE(0x9840, &ehl_info), /* Lakefield GT2 */
+ 	INTEL_JSL_IDS(INTEL_VGA_DEVICE, &jsl_info),
+ 	INTEL_TGL_IDS(INTEL_VGA_DEVICE, &tgl_info),
+ 	INTEL_RKL_IDS(INTEL_VGA_DEVICE, &rkl_info),
+diff --git a/drivers/gpu/drm/i915/display/intel_display_device.c b/drivers/gpu/drm/i915/display/intel_display_device.c
+@@ -1496,6 +1496,14 @@
+ 	INTEL_CML_IDS(INTEL_DISPLAY_DEVICE, &cml_desc),
+ 	INTEL_ICL_IDS(INTEL_DISPLAY_DEVICE, &icl_desc),
+ 	INTEL_EHL_IDS(INTEL_DISPLAY_DEVICE, &ehl_desc),
++	/*
++	 * Lakefield GT2 (8086:9840). Both tables are needed: without this one
++	 * intel_display_device_probe() bails out at drm_dbg_kms() level
++	 * ("Unknown device ID 9840; disabling display") and the driver binds
++	 * with rendering working but no display at all - no connectors, no
++	 * fbdev, and no message unless drm.debug is on.
++	 */
++	INTEL_DISPLAY_DEVICE(0x9840, &ehl_desc),
+ 	INTEL_JSL_IDS(INTEL_DISPLAY_DEVICE, &jsl_desc),
+ 	INTEL_TGL_IDS(INTEL_DISPLAY_DEVICE, &tgl_desc),
+ 	INTEL_DG1_IDS(INTEL_DISPLAY_DEVICE, &dg1_desc),
+diff --git a/drivers/gpu/drm/i915/display/intel_backlight.c b/drivers/gpu/drm/i915/display/intel_backlight.c
+--- a/drivers/gpu/drm/i915/display/intel_backlight.c
++++ b/drivers/gpu/drm/i915/display/intel_backlight.c
+@@ -1820,7 +1820,19 @@
+ 	    intel_dsi_dcs_init_backlight_funcs(connector) == 0)
+ 		return;
+ 
+-	if (display->platform.geminilake || display->platform.broxton) {
++	if (display->platform.geminilake || display->platform.broxton ||
++	    /*
++	     * Lakefield is an Elkhart Lake derivative with no PCH at all.
++	     * Upstream assumes EHL boards carry an MCC/JSP PCH and routes
++	     * them to the PCH PWM registers, but with
++	     * INTEL_PCH_TYPE() == PCH_NONE execution falls through to the
++	     * legacy i9xx tables, which touch registers that do not exist
++	     * here ("Unclaimed read from register 0x61254") and leave the
++	     * backlight stuck. Use the SoC PWM this silicon does have;
++	     * max_brightness then reads 6400 instead of 1000.
++	     */
++	    (display->platform.elkhartlake &&
++	     INTEL_PCH_TYPE(display) == PCH_NONE)) {
+ 		panel->backlight.pwm_funcs = &bxt_pwm_funcs;
+ 	} else if (INTEL_PCH_TYPE(display) >= PCH_CNP) {
+ 		panel->backlight.pwm_funcs = &cnp_pwm_funcs;
+diff --git a/drivers/gpu/drm/i915/display/intel_ddi.c b/drivers/gpu/drm/i915/display/intel_ddi.c
+--- a/drivers/gpu/drm/i915/display/intel_ddi.c
++++ b/drivers/gpu/drm/i915/display/intel_ddi.c
+@@ -4915,7 +4915,25 @@
+ static bool lpt_digital_port_connected(struct intel_encoder *encoder)
+ {
+ 	struct intel_display *display = to_intel_display(encoder);
+-	u32 bit = display->hotplug.pch_hpd[encoder->hpd_pin];
++	u32 bit;
++
++	/*
++	 * Lakefield is a PCH-less Gen11+ SoC. intel_hotplug_irq_init() assigns
++	 * hpd_gen11 but returns before filling in pch_hpd when there is no PCH
++	 * split, so pch_hpd is NULL here and indexing it faults at address 0x10.
++	 *
++	 * DEISR (0x44000) is not implemented on this part either - reading it
++	 * only produces "Unclaimed read from register 0x44000" - so there is no
++	 * south HPD register to fall back to. Report the port as disconnected;
++	 * the internal panel does not use HPD.
++	 */
++	if (!display->hotplug.pch_hpd) {
++		drm_dbg_kms(display->drm,
++			    "no PCH HPD block, treating port as disconnected\n");
++		return false;
++	}
++
++	bit = display->hotplug.pch_hpd[encoder->hpd_pin];
+ 
+ 	return intel_de_read(display, SDEISR) & bit;
+ }
+diff --git a/drivers/gpu/drm/i915/display/intel_display_power_well.c b/drivers/gpu/drm/i915/display/intel_display_power_well.c
+--- a/drivers/gpu/drm/i915/display/intel_display_power_well.c
++++ b/drivers/gpu/drm/i915/display/intel_display_power_well.c
+@@ -357,6 +357,27 @@
+ 	/* Timeout for PW1:10 us, AUX:not specified, other PWs:20 us. */
+ 	if (intel_de_wait_for_set_ms(display, regs->driver,
+ 				     HSW_PWR_WELL_CTL_STATE(pw_idx), timeout)) {
++		u32 ctl = intel_de_read(display, regs->driver);
++
++		/*
++		 * Distinguish a real timeout from a power gate that does not
++		 * exist on this SKU. On Lakefield PW_2 never accepts its enable
++		 * request: HSW_PWR_WELL_CTL_REQ() reads back 0 immediately after
++		 * the write, while the other wells set REQ and STATE. A gate the
++		 * hardware refuses to even request is absent, and warning about
++		 * it only produces noise.
++		 *
++		 * Do not use SKL_FUSE_PG_DIST_STATUS for this test: it also reads
++		 * 0 for a gate that is merely powered off, and skipping on it
++		 * skipped the real PW_3/PW_4 and left the display unpowered.
++		 */
++		if (!(ctl & HSW_PWR_WELL_CTL_REQ(pw_idx))) {
++			drm_dbg_kms(display->drm,
++				    "%s: enable request not accepted, gate absent on this SKU\n",
++				    intel_power_well_name(power_well));
++			return;
++		}
++
+ 		drm_dbg_kms(display->drm, "%s power well enable timeout\n",
+ 			    intel_power_well_name(power_well));
+ 
+diff --git a/drivers/gpu/drm/i915/display/intel_combo_phy.c b/drivers/gpu/drm/i915/display/intel_combo_phy.c
+--- a/drivers/gpu/drm/i915/display/intel_combo_phy.c
++++ b/drivers/gpu/drm/i915/display/intel_combo_phy.c
+@@ -62,8 +62,19 @@
+ 	val = intel_de_read(display, ICL_PORT_COMP_DW3(phy));
+ 	switch (val & (PROCESS_INFO_MASK | VOLTAGE_INFO_MASK)) {
+ 	default:
+-		MISSING_CASE(val);
+-		fallthrough;
++		/*
++		 * Reading PORT_COMP_DW3 before the PHY is powered returns
++		 * 0xffffffff (the read did not land), so this arm is reachable
++		 * with a value no table matches. MISSING_CASE() is WARN(1, ...)
++		 * with a constant-true condition, so GCC proves the following
++		 * fallthrough unreachable and emits UD1 - an unexpected register
++		 * value becomes an invalid-opcode oops instead of a warning.
++		 * Return a sane default explicitly.
++		 */
++		drm_dbg_kms(display->drm,
++			    "unknown PHY strap 0x%08x (phy=%c), using 0.85V dot0\n",
++			    val, phy_name(phy));
++		return &icl_procmon_values[PROCMON_0_85V_DOT_0];
+ 	case VOLTAGE_INFO_0_85V | PROCESS_INFO_DOT_0:
+ 		return &icl_procmon_values[PROCMON_0_85V_DOT_0];
+ 	case VOLTAGE_INFO_0_95V | PROCESS_INFO_DOT_0:
+diff --git a/drivers/gpu/drm/i915/display/icl_dsi.c b/drivers/gpu/drm/i915/display/icl_dsi.c
+--- a/drivers/gpu/drm/i915/display/icl_dsi.c
++++ b/drivers/gpu/drm/i915/display/icl_dsi.c
+@@ -1149,6 +1149,57 @@
+ 	/* setup D-PHY timings */
+ 	gen11_dsi_setup_dphy_timings(encoder, crtc_state);
+ 
++	/*
++	 * Lakefield's D-PHY is a Modular Configurable D-PHY (MCD), a non-VPG
++	 * design with its own programming model (Lakefield PRM Vol 12, "MCD
++	 * Programming"). The ICL combo-PHY programming above lands on MCD
++	 * registers here: ICL's PORT_TX_DW5 aliases UDLN MST_SLV_INIT_CTL, and
++	 * the TX_DW writes zero DBBUDLN_TX_TIMING_CTL0/1. The lanes are then
++	 * left with no TX timing and nothing leaves the PHY - panel dark with
++	 * the backlight on, and no error anywhere because a video-mode DSI
++	 * panel has no link training and no acknowledgement.
++	 *
++	 * Restore the values the firmware programs, captured from a state in
++	 * which this panel does display (UEFI GOP, first i915 load after boot).
++	 * Lanes are NOT identical: lane 2 is the clock lane and has its own TX
++	 * timing, and lane 0 (data 0 / AUX) has TXRX_CTL bit 12 set.
++	 */
++	{
++		struct intel_display *display = to_intel_display(encoder);
++		static const struct {
++			u32 ctl, mst, t0, t1, t2, t3;
++		} mcd[5] = {
++			{ 0x00001c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08230505, 0x0a001711, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++			{ 0x00000c0b, 1, 0x08110505, 0x0a000011, 0x017f0001, 0x00030200 },
++		};
++		int lane;
++
++		/* CBBS: HS clock to left+right lanes, TX word clock /8 */
++		intel_de_write(display, _MMIO(0x162030), 0x0c518d00);
++
++		for (lane = 0; lane < 5; lane++) {
++			u32 b = 0x162280 + lane * 0x200;
++
++			/*
++			 * i915's ICL PORT_TX_DW2_GRP(PHY_A) is 0x162688, which is
++			 * this register for lane 2, and its swing/pre-emphasis
++			 * write leaves 0x18 there - the UDLN reset / TXLP latch
++			 * override bits. The firmware leaves it 0; a clock lane
++			 * held in reset means no clock and no image.
++			 */
++			intel_de_write(display, _MMIO(b + 0x08), 0x00000000);
++			intel_de_write(display, _MMIO(b + 0x10), mcd[lane].ctl);
++			intel_de_write(display, _MMIO(b + 0x14), mcd[lane].mst);
++			intel_de_write(display, _MMIO(b + 0x18), mcd[lane].t0);
++			intel_de_write(display, _MMIO(b + 0x1c), mcd[lane].t1);
++			intel_de_write(display, _MMIO(b + 0x20), mcd[lane].t2);
++			intel_de_write(display, _MMIO(b + 0x24), mcd[lane].t3);
++		}
++	}
++
+ 	/* enable DDI buffer */
+ 	gen11_dsi_enable_ddi_buffer(encoder);
+ 
+diff --git a/drivers/gpu/drm/i915/display/icl_dsi.c b/drivers/gpu/drm/i915/display/icl_dsi.c
+--- a/drivers/gpu/drm/i915/display/icl_dsi.c
++++ b/drivers/gpu/drm/i915/display/icl_dsi.c
+@@ -1239,6 +1290,32 @@
+ 
+ 	/* step6c: configure transcoder timings */
+ 	gen11_dsi_set_transcoder_timings(encoder, pipe_config);
++
++	/*
++	 * Put two DCS reads on the link now that the transcoder is programmed.
++	 *
++	 * gen11_dsi_host_transfer() ends with "TODO: add payload receive code",
++	 * so mipi_dsi_dcs_read() never returns panel data - what matters is the
++	 * transaction and its turnaround delay. On this panel the build with
++	 * these reads lights the display and a build without them did not; that
++	 * comparison was not clean (the second build also had the backlight at
++	 * 0), so treat them as required until someone isolates it properly.
++	 */
++	{
++		struct intel_dsi *intel_dsi = enc_to_intel_dsi(encoder);
++		enum port port;
++
++		for_each_dsi_port(port, intel_dsi->ports) {
++			struct mipi_dsi_device *dsi_device =
++				intel_dsi->dsi_hosts[port]->device;
++			u8 data;
++
++			(void)mipi_dsi_dcs_read(dsi_device,
++						0x0a /* GET_POWER_MODE */, &data, 1);
++			(void)mipi_dsi_dcs_read(dsi_device,
++						0x04 /* GET_DISPLAY_ID */, &data, 1);
++		}
++	}
+ }
+ 
+ /*

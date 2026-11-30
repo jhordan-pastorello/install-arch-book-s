@@ -1,0 +1,24 @@
+diff --git a/drivers/gpu/drm/i915/display/intel_backlight.c b/drivers/gpu/drm/i915/display/intel_backlight.c
+--- a/drivers/gpu/drm/i915/display/intel_backlight.c
++++ b/drivers/gpu/drm/i915/display/intel_backlight.c
+@@ -1820,7 +1820,19 @@
+ 	    intel_dsi_dcs_init_backlight_funcs(connector) == 0)
+ 		return;
+ 
+-	if (display->platform.geminilake || display->platform.broxton) {
++	if (display->platform.geminilake || display->platform.broxton ||
++	    /*
++	     * Lakefield is an Elkhart Lake derivative with no PCH at all.
++	     * Upstream assumes EHL boards carry an MCC/JSP PCH and routes
++	     * them to the PCH PWM registers, but with
++	     * INTEL_PCH_TYPE() == PCH_NONE execution falls through to the
++	     * legacy i9xx tables, which touch registers that do not exist
++	     * here ("Unclaimed read from register 0x61254") and leave the
++	     * backlight stuck. Use the SoC PWM this silicon does have;
++	     * max_brightness then reads 6400 instead of 1000.
++	     */
++	    (display->platform.elkhartlake &&
++	     INTEL_PCH_TYPE(display) == PCH_NONE)) {
+ 		panel->backlight.pwm_funcs = &bxt_pwm_funcs;
+ 	} else if (INTEL_PCH_TYPE(display) >= PCH_CNP) {
+ 		panel->backlight.pwm_funcs = &cnp_pwm_funcs;

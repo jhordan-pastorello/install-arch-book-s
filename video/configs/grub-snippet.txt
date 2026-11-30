@@ -1,0 +1,11 @@
+# /etc/default/grub
+GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 intel_idle.max_cstate=1 i915.enable_dc=0"
+
+# Then: sudo grub-mkconfig -o /boot/grub/grub.cfg
+
+# Why:
+#   intel_idle.max_cstate=1  Lakefield is unknown to intel_idle; deeper
+#                            states were implicated in failed s2idle resumes.
+#   i915.enable_dc=0         Display C-states off; needed together with
+#                            runtime PM off for a reliable DSI resume.
+#   loglevel=3               Keeps the boot console readable on tty1.

@@ -1,0 +1,12 @@
+diff --git a/include/pci_ids/iris_pci_ids.h b/include/pci_ids/iris_pci_ids.h
+--- a/include/pci_ids/iris_pci_ids.h
++++ b/include/pci_ids/iris_pci_ids.h
+@@ -143,6 +143,8 @@
+ CHIPSET(0x4555, ehl_2x8, "EHL", "Intel(R) UHD Graphics")
+ CHIPSET(0x4557, ehl_4x5, "EHL", "Intel(R) UHD Graphics")
+ CHIPSET(0x4570, ehl_4x8, "EHL", "Intel(R) UHD Graphics")
++/* Lakefield GT2 (8086:9840) - Gen11 LP, 64 EU */
++CHIPSET(0x9840, icl_gt2, "LKF GT2", "Intel(R) UHD Graphics")
+ CHIPSET(0x4571, ehl_4x8, "EHL", "Intel(R) UHD Graphics")
+ CHIPSET(0x4e51, ehl_4x4, "JSL", "Intel(R) UHD Graphics")
+ CHIPSET(0x4e55, ehl_2x8, "JSL", "Intel(R) UHD Graphics")

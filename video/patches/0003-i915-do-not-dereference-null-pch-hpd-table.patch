@@ -1,0 +1,30 @@
+diff --git a/drivers/gpu/drm/i915/display/intel_ddi.c b/drivers/gpu/drm/i915/display/intel_ddi.c
+--- a/drivers/gpu/drm/i915/display/intel_ddi.c
++++ b/drivers/gpu/drm/i915/display/intel_ddi.c
+@@ -4915,7 +4915,25 @@
+ static bool lpt_digital_port_connected(struct intel_encoder *encoder)
+ {
+ 	struct intel_display *display = to_intel_display(encoder);
+-	u32 bit = display->hotplug.pch_hpd[encoder->hpd_pin];
++	u32 bit;
++
++	/*
++	 * Lakefield is a PCH-less Gen11+ SoC. intel_hotplug_irq_init() assigns
++	 * hpd_gen11 but returns before filling in pch_hpd when there is no PCH
++	 * split, so pch_hpd is NULL here and indexing it faults at address 0x10.
++	 *
++	 * DEISR (0x44000) is not implemented on this part either - reading it
++	 * only produces "Unclaimed read from register 0x44000" - so there is no
++	 * south HPD register to fall back to. Report the port as disconnected;
++	 * the internal panel does not use HPD.
++	 */
++	if (!display->hotplug.pch_hpd) {
++		drm_dbg_kms(display->drm,
++			    "no PCH HPD block, treating port as disconnected\n");
++		return false;
++	}
++
++	bit = display->hotplug.pch_hpd[encoder->hpd_pin];
+ 
+ 	return intel_de_read(display, SDEISR) & bit;
+ }

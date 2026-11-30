@@ -1,0 +1,38 @@
+diff --git a/drivers/gpu/drm/i915/i915_pci.c b/drivers/gpu/drm/i915/i915_pci.c
+--- a/drivers/gpu/drm/i915/i915_pci.c
++++ b/drivers/gpu/drm/i915/i915_pci.c
+@@ -854,6 +854,18 @@
+ 	INTEL_CML_U_GT2_IDS(INTEL_VGA_DEVICE, &cml_gt2_info),
+ 	INTEL_ICL_IDS(INTEL_VGA_DEVICE, &icl_info),
+ 	INTEL_EHL_IDS(INTEL_VGA_DEVICE, &ehl_info),
++	/*
++	 * Lakefield GT2 (8086:9840).
++	 *
++	 * i915 has no Lakefield platform at all, so there is no "correct"
++	 * entry to add here - this impersonates a platform i915 already
++	 * supports. Elkhart Lake is the closest match: same Gen11 LP design,
++	 * no VCS2 video-enhance engine, 36-bit PPGTT. The GT frequency table
++	 * read back from Lakefield's own fuses comes out right with it
++	 * (RP1 200 MHz / RP0 500 MHz), which is the check that says the
++	 * impersonation is behaviourally correct rather than lucky.
++	 */
++	INTEL_VGA_DEVICE(0x9840, &ehl_info), /* Lakefield GT2 */
+ 	INTEL_JSL_IDS(INTEL_VGA_DEVICE, &jsl_info),
+ 	INTEL_TGL_IDS(INTEL_VGA_DEVICE, &tgl_info),
+ 	INTEL_RKL_IDS(INTEL_VGA_DEVICE, &rkl_info),
+diff --git a/drivers/gpu/drm/i915/display/intel_display_device.c b/drivers/gpu/drm/i915/display/intel_display_device.c
+@@ -1496,6 +1496,14 @@
+ 	INTEL_CML_IDS(INTEL_DISPLAY_DEVICE, &cml_desc),
+ 	INTEL_ICL_IDS(INTEL_DISPLAY_DEVICE, &icl_desc),
+ 	INTEL_EHL_IDS(INTEL_DISPLAY_DEVICE, &ehl_desc),
++	/*
++	 * Lakefield GT2 (8086:9840). Both tables are needed: without this one
++	 * intel_display_device_probe() bails out at drm_dbg_kms() level
++	 * ("Unknown device ID 9840; disabling display") and the driver binds
++	 * with rendering working but no display at all - no connectors, no
++	 * fbdev, and no message unless drm.debug is on.
++	 */
++	INTEL_DISPLAY_DEVICE(0x9840, &ehl_desc),
+ 	INTEL_JSL_IDS(INTEL_DISPLAY_DEVICE, &jsl_desc),
+ 	INTEL_TGL_IDS(INTEL_DISPLAY_DEVICE, &tgl_desc),
+ 	INTEL_DG1_IDS(INTEL_DISPLAY_DEVICE, &dg1_desc),

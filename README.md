@@ -1,14 +1,15 @@
 # Install Arch Book S
 
-Ajudantes para Arch Linux no **Samsung Galaxy Book S** (Intel Lakefield), focados no comportamento de tampa/suspensão.
+Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Linux: workaround de tampa/suspensão **e** o caminho de vídeo/display nativo com i915 + Mesa.
 
 > **Leia isso primeiro:** nesta máquina a tampa física **não gera nenhum evento visível para o kernel**.
 > Fechar a tampa apaga o painel na camada EC/firmware, mas `/proc/acpi/button/lid/LID0/state`,
 > dispositivos de input, backlight, DRM e os valores do sensor ISH ficam inalterados. Portanto,
 > a suspensão automática ao fechar a tampa fisicamente **não é possível** aqui sem suporte do firmware/EC.
 >
-> O que este repositório oferece é uma forma confiável de acionar o **mesmo caminho de suspensão por tampa do logind**
-> sob demanda via ACPI, além de tudo o que é necessário para sobreviver a suspend/resume e atualizações de kernel.
+> O repositório oferece uma forma confiável de acionar o **mesmo caminho de suspensão por tampa do logind**
+> sob demanda via ACPI, além do i915/Mesa patcheados para o painel DSI interno. Nada disso altera o kernel
+> ou o UFS HS-G3/DKMS.
 
 ## Status geral: suspensão, vídeo e hardware
 
@@ -27,13 +28,15 @@ Ajudantes para Arch Linux no **Samsung Galaxy Book S** (Intel Lakefield), focado
 | Tampa | Evento físico ao fechar | ❌ Não funciona | nenhum sinal chega ao kernel |
 | Tampa | `HandleLidSwitch=suspend` | ⚠️ Configurado, sem efeito | logind espera um evento que nunca acontece |
 | Tampa | Acordar ao abrir | ❌ Não funciona | sem entrada `LID` em `/proc/acpi/wakeup` |
-| Vídeo | Painel interno DSI | ✅ Funciona | `card1-DSI-1 = connected` |
-| Vídeo | Backlight | ✅ Funciona | `actual_brightness = 1963`, `max = 6400`, `bl_power = 0` |
-| Vídeo | i915 | ✅ Funciona | correção publicada na [issue](https://github.com/franke7777/galaxy-book-s-linux/issues/1) e no [gist](https://gist.github.com/jhordan-pastorello/2e39783bce1c770310b8ad96823d341b) |
+| Vídeo | Painel interno DSI | ✅ Funciona | `card1-DSI-1 = connected`, `i915drmfb` |
+| Vídeo | Backlight | ✅ Funciona | `intel_backlight`, `1963/6400`, `bl_power = 0` |
+| Vídeo | i915 nativo | ✅ Funciona | patches incluídos neste repo; ver [issue](https://github.com/franke7777/galaxy-book-s-linux/issues/1) e [gist](https://gist.github.com/jhordan-pastorello/2e39783bce1c770310b8ad96823d341b) |
+| Vídeo | Mesa / `LKF GT2` | ✅ Funciona | ID real `0x9840`, sem bind mount de ID falso |
+| Vídeo | Suspend/resume com i915 | ✅ Funciona | mesmo boot ID, 0 erros de I/O no UFS |
 | Vídeo | Display externo DP/HDMI | ⚠️ Não testado | não houve teste físico nesta sessão |
 | Vídeo | Tela apaga ao fechar a tampa | ⚠️ EC/firmware | acontece, mas sem notificação ao Linux |
 | Câmera | Câmera interna / webcam | ❌ Não funciona | IPU4/ISH sem caminho funcional; abandonada a pedido |
-| Câmera | `CAMERA-STATUS.md` | ✅ Publicado | disponível no mesmo [gist](https://gist.github.com/jhordan-pastorello/2e39783bce1c770310b8ad96823d341b) |
+| Câmera | `CAMERA-STATUS.md` | ✅ Publicado | diagnóstico preservado em `video/docs/` |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
@@ -41,44 +44,90 @@ Ajudantes para Arch Linux no **Samsung Galaxy Book S** (Intel Lakefield), focado
 | Sensores | ISH / `hid_sensor_custom` | ⚠️ Carregado, sem evento de tampa | valores estáticos ao abrir/fechar |
 | Sensores | Camera lens cover (`event6`) | ⚠️ Sem eventos | switch enumerado, mas não dispara |
 
-## O que está incluído
-
-- Módulo `acpi_call` corrigido e via DKMS para kernels Arch recentes.
-- `galaxybook-lidctl` — define o estado da tampa como aberto/fechado.
-- Hook do systemd que restaura o estado da tampa para "aberta" após o resume.
-- Drop-in do systemd-logind que pede suspensão em eventos de tampa.
-- Instalador e desinstalador.
-
 ## Ambiente testado
 
 | Item | Valor |
 | --- | --- |
-| Aparelho | Samsung Galaxy Book S |
+| Aparelho | Samsung Galaxy Book S (`NP767XCM`, `767XCL`, BIOS `P07AJD`) |
 | Kernel | `7.3.6-arch1-1` |
 | Distribuição | Arch Linux |
-| Desktop | GNOME (s2idle) |
-| UFS / display | intactos |
+| Desktop | GNOME Wayland 51.1 (s2idle) |
+| Secure Boot | desligado |
+| UFS | HS-G3 via DKMS, intacto |
 
-## Instalação
+## Estrutura do repositório
+
+```
+install-arch-book-s/
+├── README.md                 este arquivo
+├── DIAGNOSTICS.md            evidências do diagnóstico da tampa
+├── LICENSE                   MIT
+├── install-all.sh            instalador completo (tampa + vídeo)
+├── uninstall-all.sh          remove tudo
+├── install.sh                só tampa/suspensão
+├── uninstall.sh              remove só tampa/suspensão
+├── files/                    source e arquivos do acpi_call/helper
+└── video/                    pacote completo de vídeo/display
+    ├── README.md
+    ├── docs/                 instalação manual, testes e status da câmera
+    ├── patches/              patches i915 0001–0007, Mesa 0008 e patch único
+    ├── configs/              modprobe, udev, GRUB e gsettings
+    └── scripts/              install-video, build i915, build Mesa, verify, rollback
+```
+
+## Instalação completa
+
+É isso que qualquer pessoa precisa fazer:
 
 ```bash
 git clone https://github.com/jhordan-pastorello/install-arch-book-s.git
 cd install-arch-book-s
-sudo ./install.sh
+sudo ./install-all.sh
 ```
 
-O instalador:
+O `install-all.sh` executa, em ordem:
 
-1. Verifica se os headers do kernel estão disponíveis (ele **não** atualiza o kernel).
-2. Instala/compila o `acpi_call` via DKMS a partir do source incluído e corrigido.
-3. Carrega o módulo no boot via `/etc/modules-load.d/acpi_call.conf`.
-4. Instala `/usr/local/bin/galaxybook-lidctl`.
-5. Instala `/usr/lib/systemd/system-sleep/galaxybook-lid`.
-6. Instala `/etc/systemd/logind.conf.d/10-lid.conf` e recarrega o logind.
+1. `install.sh` — `acpi_call` via DKMS, `galaxybook-lidctl`, hook de resume e drop-in do logind.
+2. `video/scripts/install-video.sh` — patches do i915, build do módulo no aparelho, rebuild do Mesa, configurações de GRUB/modprobe/udev, `depmod`, `mkinitcpio` e `grub-mkconfig`.
 
-Nenhuma alteração em UFS, display, i915 ou versão do kernel.
+Pré-requisitos para a etapa de vídeo:
 
-## Uso
+- kernel `7.3.6-arch1-1` com headers instalados;
+- Secure Boot desligado;
+- `books-ufs` DKMS já funcionando;
+- pendrive Arch ao lado, capaz de montar o eUFS, e backup do `/etc/default/grub`.
+
+> **Nunca reinicie com sysrq neste aparelho.** Use sempre `systemctl reboot`.
+
+Depois da instalação:
+
+```bash
+systemctl reboot
+sudo galaxybook-lidctl status
+sudo ./video/scripts/verify.sh
+```
+
+### Instalar apenas uma parte
+
+```bash
+sudo ./install.sh                         # só tampa/suspensão
+sudo ./install-all.sh --lid-only          # equivalente
+sudo ./video/scripts/install-video.sh     # só vídeo/display
+```
+
+Se você já tem o kernel `v7.3.6` baixado:
+
+```bash
+sudo ./video/scripts/install-video.sh --kernel-src /caminho/para/linux-7.3.6
+```
+
+Para não responder perguntas (apenas se você já tem backup):
+
+```bash
+sudo ./install-all.sh --yes
+```
+
+## Uso da tampa
 
 ```bash
 sudo galaxybook-lidctl status
@@ -86,26 +135,38 @@ sudo galaxybook-lidctl close   # seta LSTE=0, notifica LID0, logind suspende
 sudo galaxybook-lidctl open    # seta LSTE=1, restaura "tampa aberta"
 ```
 
-Após o resume, o hook devolve automaticamente o estado para `open`, então o próximo `close` funciona de novo.
+Após o resume, o hook devolve automaticamente o estado para `open`, então o próximo `close` funciona de novo. A máquina suspende imediatamente após `close`; acorde com o botão power ou teclado.
 
-> A máquina suspende imediatamente após `close`. Acorde com o botão power ou teclado, como de costume.
-
-## Verificação
+## Verificação rápida
 
 ```bash
+# Tampa/suspensão
 cat /proc/acpi/button/lid/LID0/state
 journalctl --since '-5 min' --no-pager | grep -iE 'Lid closed|Suspending|suspend entry|suspend exit'
 dkms status | grep acpi_call
 lsmod | grep acpi_call
+
+# Vídeo
+cat /sys/class/graphics/fb0/name
+cat /sys/class/drm/card1-DSI-1/status
+cat /sys/class/backlight/intel_backlight/brightness
+modinfo -F srcversion i915
+sudo ./video/scripts/verify.sh
 ```
 
-## Desinstalação
+## Desinstalação e rollback
 
 ```bash
-sudo ./uninstall.sh
+sudo ./video/scripts/rollback.sh   # desfaz só vídeo/display
+systemctl reboot
+
+sudo ./uninstall.sh                # remove só tampa/suspensão
+
+sudo ./uninstall-all.sh            # remove tudo
+systemctl reboot
 ```
 
-Remove o módulo, helper, hook, drop-in do logind e a entrada DKMS. Não altera kernel, UFS nem display.
+O rollback de vídeo restaura o `i915.ko.zst.orig`, o `libgallium-*.so.orig`, o GRUB e o modprobe. O UFS e o kernel nunca são alterados.
 
 ## Por que fechar a tampa não funciona automaticamente
 
@@ -121,7 +182,16 @@ Diagnósticos feitos no aparelho:
 
 O apagamento da tela perto do fechamento total é feito pelo EC/firmware sem notificar o Linux.
 Seria preciso um conserto de EC/BIOS ou de um driver do kernel para ter suspensão real por tampa.
+Os detalhes estão em [DIAGNOSTICS.md](DIAGNOSTICS.md).
+
+## Links relacionados
+
+- [Issue original](https://github.com/franke7777/galaxy-book-s-linux/issues/1)
+- [Gist original da contribuição de vídeo](https://gist.github.com/jhordan-pastorello/2e39783bce1c770310b8ad96823d341b)
+- [Documentação detalhada de vídeo](video/docs/INSTALL.md)
+- [Resultados dos testes](video/docs/TEST-RESULTS.md)
+- [Estado da câmera interna](video/docs/CAMERA-STATUS.md)
 
 ## Licença
 
-MIT — veja [LICENSE](LICENSE).
+MIT — veja [LICENSE](LICENSE). Os patches de kernel/Mesa mantêm as licenças upstream (GPL-2.0-only).
