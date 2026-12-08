@@ -6,6 +6,13 @@ Driver para o leitor de digital do Galaxy Book S: um **CanvasBio CB2100** ligado
 (`CanvasBioFingerprintDriver.dll` 3.2.32.882, baixado do Microsoft Update Catalog), usando
 como referência o protocolo do CB2000 USB, que é da mesma família.
 
+A comparação das digitais usa o **motor do projeto
+[kpagnussat/canvasbio-cb2000](https://github.com/kpagnussat/canvasbio-cb2000)**, de Kristofer
+Pagnussat (LGPL-2.1-or-later), copiado sem alterações em `src/canvasbio_spi/cb2000_engine*`.
+O sensor é pequeno demais para o comparador padrão do libfprint (NBIS): ele achava de 0 a 9
+minúcias por imagem e dava nota 0 até para o mesmo dedo. O motor do CB2000 recebe o tamanho da
+imagem como parâmetro e funciona com os 112×96 do CB2100.
+
 ## Status
 
 | Item | Status | Detalhe |
@@ -13,19 +20,20 @@ como referência o protocolo do CB2000 USB, que é da mesma família.
 | Comunicação SPI | ✅ Funciona | modo 3 com **CS ativo alto** (o ACPI descreve CS ativo baixo, e assim o sensor não responde) |
 | Identificação | ✅ Funciona | chip id `0x34`, imagem 112×96, 8 bits (~50 µm por pixel) |
 | Detecção do dedo | ✅ Funciona | linha GPIO 202 (`ISH_GP_13`) sobe com o dedo; reset na linha 80 |
-| Captura de imagem | ✅ Funciona | `img-capture` do libfprint gera a digital; filtro de mediana vertical remove riscos do sensor |
-| fprintd enxerga o leitor | ✅ Funciona | `fprintd-list` mostra "CanvasBio CB2100 Fingerprint Sensor" |
-| Cadastro / verificação | ⚠ Em teste | 15 toques no cadastro, comparação NBIS (bozorth3, limiar 24) |
-| Login GDM / tela de bloqueio | ⚠ Em teste | o GDM já tem o perfil PAM `gdm-fingerprint`; ativa sozinho com um dedo cadastrado |
-| sudo | ⚠ Opcional | precisa de uma linha no PAM (abaixo) |
+| Captura de imagem | ✅ Funciona | filtro de mediana vertical remove riscos do sensor |
+| Cadastro | ✅ Funciona | 15 toques, pelas Configurações do GNOME ou `fprintd-enroll` |
+| Verificação | ✅ Funciona | teste: dedo cadastrado aceito 6 de 6; outros dedos recusados 6 de 6 |
+| sudo | ✅ Funciona | `install-fingerprint.sh --sudo`; espera o dedo por 10 s e depois pede a senha |
+| Login GDM | ⚠ Não testado | o GDM já tem o perfil PAM `gdm-fingerprint` e oferece a digital com um dedo cadastrado |
 | Recompilação automática | ✅ Funciona | gancho do pacman recompila o libfprint quando o pacote oficial é atualizado |
 
 ## Como funciona
 
 O Arch não tem suporte a módulos TOD no libfprint, então o driver vai **dentro** do libfprint:
 
-1. `pkg/cb2100-libfprint.patch` acrescenta `libfprint/drivers/canvasbio_spi.c` (cópia em `src/`)
-   e corrige um aviso falso do `fpi_spi_transfer_submit_sync` do libfprint 1.94.
+1. `pkg/cb2100-libfprint.patch` acrescenta `libfprint/drivers/canvasbio_spi/` (cópia em `src/`:
+   o driver e o motor de comparação) e corrige um aviso falso do `fpi_spi_transfer_submit_sync`
+   do libfprint 1.94.
 2. `pkg/rebuild.sh` baixa o PKGBUILD oficial do Arch da versão instalada, aplica o patch,
    compila como `nobody` e instala o pacote como `libfprint <versão>.1`.
 3. `pkg/90-libfprint-cb2100.hook`: quando o pacman instala ou atualiza o `libfprint` oficial,
@@ -34,6 +42,8 @@ O Arch não tem suporte a módulos TOD no libfprint, então o driver vai **dentr
 4. `pkg/60-cb2100-spidev.rules` liga o leitor ao `spidev` no boot, e
    `pkg/book-s-fingerprint.conf` aumenta o buffer do spidev (a imagem tem 10752 bytes).
    É uma regra do udev, não um serviço de boot.
+5. `pkg/fprintd-cb2100-gpio.conf` (em `/etc/systemd/system/fprintd.service.d/`) libera o
+   `/dev/gpiochip0` para o fprintd, que roda isolado e só tinha acesso a USB, SPI e hidraw.
 
 Se uma atualização do libfprint mudar algo e a compilação falhar, o pacote oficial continua
 instalado: a digital para de funcionar até o patch ser ajustado, mas a senha continua entrando
@@ -45,16 +55,16 @@ chave do mantenedor do libfprint; o código vem do GitLab oficial do freedesktop
 ## Instalação
 
 ```bash
-sudo ./fingerprint/scripts/install-fingerprint.sh
-fprintd-enroll            # 15 toques; mude um pouco a posição do dedo a cada toque
+sudo ./fingerprint/scripts/install-fingerprint.sh --sudo   # sem --sudo não mexe no PAM
+fprintd-enroll            # ou Configurações > Usuários > Login por impressão digital
 fprintd-verify
 ```
 
-Digital no `sudo` (opcional). Coloque esta linha **antes** do `include system-auth` em
-`/etc/pam.d/sudo`. Se o dedo falhar ou demorar, a senha continua valendo:
+O `--sudo` coloca esta linha antes do `include system-auth` em `/etc/pam.d/sudo` (com cópia em
+`/etc/pam.d/sudo.bak-fprint`). Se o dedo falhar ou passar de 10 s, a senha continua valendo:
 
 ```
-auth		sufficient	pam_fprintd.so
+auth		sufficient	pam_fprintd.so timeout=10
 ```
 
 No login do GDM com digital o chaveiro do GNOME ainda pede a senha uma vez; desbloquear a
