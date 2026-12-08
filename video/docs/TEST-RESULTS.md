@@ -11,6 +11,7 @@ $ uname -r
 $ cat /proc/cmdline
 BOOT_IMAGE=/vmlinuz-linux root=UUID=... rw loglevel=3 \
   intel_idle.max_cstate=1 i915.enable_dc=0
+# (testes originais; veja "C-states livres" abaixo para o padrão atual)
 
 $ gcc --version | head -1
 gcc (GCC) 16.2.1 20260814
@@ -96,3 +97,21 @@ Uma mensagem `Unclaimed read` e uma `Combo PHY A HW state changed` aparecem **um
 ## UFS
 
 O driver UFS, o pacote DKMS e o limite HS-G3 não foram alterados. Nenhuma entrada `I/O error, dev sda` apareceu em nenhum dos boots ou ciclos acima.
+
+## C-states livres (sem `intel_idle.max_cstate=1`)
+
+Instalação limpa no mesmo modelo (`NP767XCM-K01BR`), kernel `7.3.6-arch1-1`, niri 26.04 + Noctalia,
+perfil `balanced`, Wi-Fi ligado, brilho em 50% (`3200/6400`), aparelho parado na bateria,
+média de 48 leituras de `power_now` em 4 minutos.
+
+| Parâmetro | C-states usados | Consumo parado | Autonomia estimada (34,6 Wh) |
+| --- | --- | --- | --- |
+| `intel_idle.max_cstate=1` | só `C1_ACPI` | 4,64 W | ~7,5 h |
+| sem a trava | `C1_ACPI`, `C2_ACPI` (MWAIT `0x31`), `C3_ACPI` (MWAIT `0x60`) | 3,50 W | ~9,9 h |
+
+Sem a trava, cada núcleo passou ~98% do tempo parado em `C3_ACPI`.
+
+Suspensão `s2idle` sem a trava: 7 ciclos (34 s, 59 s, 60 s, 62 s, 67 s, 68 s e 5 min 27 s),
+todos voltaram com display, teclado/touchpad I2C e UFS sem erros. O aviso
+`Combo PHY A HW state changed unexpectedly` aparece ao voltar nos dois modos, com ou sem a trava.
+
