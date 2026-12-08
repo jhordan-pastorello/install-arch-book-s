@@ -1,0 +1,2 @@
+# O snd_hda_intel não conhece o controlador de áudio do Lakefield (8086:98c8): ensina o ID como Ice Lake.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x98c8", RUN+="/bin/sh -c '/usr/bin/modprobe snd_hda_intel; echo 8086 98c8 ffffffff ffffffff 0 0 46202403 > /sys/bus/pci/drivers/snd_hda_intel/new_id 2>/dev/null || true'"

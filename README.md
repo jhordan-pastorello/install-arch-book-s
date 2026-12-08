@@ -37,6 +37,8 @@ Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Lin
 | Digital | Leitor CanvasBio CB2100 (SPI) | ✅ Funciona | driver novo `canvasbio_spi` por engenharia reversa + motor de comparação do projeto CB2000; ver [`fingerprint/`](fingerprint/README.md) |
 | Digital | Cadastro / verificação / sudo / desbloqueio | ✅ Funciona | 15 toques; dedo certo 6/6 aceito, outros dedos 6/6 recusados; desbloqueia a tela do Noctalia (niri) |
 | Digital | Primeira entrada no GDM | ⚠ Só senha | o GNOME 51 só usa a digital para desbloquear (o chaveiro precisa da senha) |
+| Áudio | Fone de ouvido | ✅ Funciona | driver HDA comum com o ID do Lakefield ensinado como Ice Lake; ver [`audio/`](audio/README.md) |
+| Áudio | Alto-falantes e microfone embutido | ❌ Não funciona | amplificador não é ligado; o DSP da Intel sobe com o firmware do Windows, mas sem som; em investigação |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
@@ -69,7 +71,8 @@ install-arch-book-s/
 ├── files/                    source e arquivos do acpi_call/helper
 ├── video/                    pacote completo de vídeo/display
 ├── camera/                   câmera frontal: drivers, libcamera, PipeWire, serviço de boot
-└── fingerprint/              leitor de digital CB2100: driver libfprint, recompilação automática
+├── fingerprint/              leitor de digital CB2100: driver libfprint, recompilação automática
+└── audio/                    áudio: fone de ouvido (alto-falantes ainda não)
     ├── README.md
     ├── docs/                 instalação manual, testes e status da câmera
     ├── patches/              patches i915 0001–0007, Mesa 0008 e patch único
@@ -126,6 +129,15 @@ oficial é atualizado. Veja [`fingerprint/README.md`](fingerprint/README.md):
 ```bash
 sudo ./fingerprint/scripts/install-fingerprint.sh --sudo
 fprintd-enroll
+```
+
+### Áudio (só o fone)
+
+Os alto-falantes e o microfone embutido ainda não funcionam. Veja
+[`audio/README.md`](audio/README.md):
+
+```bash
+sudo ./audio/scripts/install-audio.sh
 ```
 
 ### Instalar apenas uma parte
