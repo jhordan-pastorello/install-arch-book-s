@@ -1,0 +1,16 @@
+[Unit]
+Description=Sensor de tampa do Galaxy Book S (ISH) -> ACPI LID0 -> logind
+After=systemd-logind.service
+ConditionPathExists=!/etc/galaxybook-lidd.disable
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/galaxybook-lidd
+Restart=on-failure
+RestartSec=5
+# 2 = parou por segurança (muitos fechamentos seguidos): não reinicia
+RestartPreventExitStatus=2
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

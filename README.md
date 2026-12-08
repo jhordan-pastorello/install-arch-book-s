@@ -2,14 +2,11 @@
 
 Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Linux: workaround de tampa/suspensão **e** o caminho de vídeo/display nativo com i915 + Mesa.
 
-> **Leia isso primeiro:** nesta máquina a tampa física **não gera nenhum evento visível para o kernel**.
-> Fechar a tampa apaga o painel na camada EC/firmware, mas `/proc/acpi/button/lid/LID0/state`,
-> dispositivos de input, backlight, DRM e os valores do sensor ISH ficam inalterados. Portanto,
-> a suspensão automática ao fechar a tampa fisicamente **não é possível** aqui sem suporte do firmware/EC.
->
-> O repositório oferece uma forma confiável de acionar o **mesmo caminho de suspensão por tampa do logind**
-> sob demanda via ACPI, além do i915/Mesa patcheados para o painel DSI interno. Nada disso altera o kernel
-> ou o UFS HS-G3/DKMS.
+> **Tampa:** fechar a tampa **suspende de verdade**. O sinal não chega ao kernel pelos caminhos
+> normais, mas o hub de sensores da Intel (ISH) tem um sensor HID chamado **"Lid Closed Detection
+> Sensor"**, desligado por padrão. O serviço `galaxybook-lidd` liga esse sensor e, a cada mudança,
+> chama o mesmo `_DSM` ACPI que o driver do Windows usa (`\_SB.PCI0.ISHD`, função 2). Isso atualiza
+> o `LID0` e o logind suspende. Nada disso altera o kernel ou o UFS HS-G3/DKMS.
 
 ## Status geral: suspensão, vídeo e hardware
 

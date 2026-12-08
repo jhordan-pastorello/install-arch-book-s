@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Ponte do sensor de tampa do Galaxy Book S para o Linux.
+
+O hub de sensores (ISH) tem um sensor HID custom "Lid Closed Detection Sensor"
+(INTEL_GPIO Sensor, usage 0x2000e1), desligado por padrão. No Windows, o driver
+do ISH avisa o firmware chamando \\_SB.PCI0.ISHD._DSM(função 2, estado), que
+atualiza LSTE e faz Notify(LID0). Este daemon faz o mesmo:
+
+  sensor (evento 6, custom_value_1: 1 = fechada, 0 = aberta)
+    -> _DSM via /proc/acpi/call -> LID0 -> logind (HandleLidSwitch)
+
+Segurança:
+  - ao iniciar e ao sair, deixa a tampa como "aberta" no ACPI;
+  - ignora a tampa nos primeiros 60 s depois de iniciar (o boot nunca suspende);
+  - se a tampa "fechar" mais de 3 vezes em 2 minutos, para de agir (evita laço de suspensão);
+  - /etc/galaxybook-lidd.disable desliga o daemon;
+  - --dry-run só registra, não chama o ACPI.
+"""
+import glob
+import os
+import select
+import signal
+import sys
+import time
+
+UUID = "1de73017dde5344abe574d76b6a2fe37"
+DSM = "\\_SB.PCI0.ISHD._DSM b" + UUID + " 0 2 %d"
+DISABLE = "/etc/galaxybook-lidd.disable"
+REPORTING_THRESHOLD = 2   # HID sensor: só eventos de mudança
+EVENT_CHANGED = 6
+MAX_CLOSES, WINDOW_S = 3, 120
+GRACE_S = 0 if "--no-grace" in sys.argv else 60
+
+DRY = "--dry-run" in sys.argv
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def find_sensor():
+    for d in glob.glob("/sys/bus/platform/devices/HID-SENSOR-2000e1.*"):
+        try:
+            name = open(glob.glob(d + "/feature-*-200301/*-value")[0]).read().split()
+            text = bytes(int(x) for x in name if int(x)).decode(errors="replace")
+        except (IndexError, OSError, ValueError):
+            continue
+        if text.startswith("Lid Closed"):
+            return d
+    return None
+
+
+def sysfs_write(path, value):
+    with open(path, "w") as f:
+        f.write(str(value))
+
+
+def acpi_lid(opened):
+    if DRY:
+        log("dry-run: _DSM lid=%s" % ("open" if opened else "closed"))
+        return
+    with open("/proc/acpi/call", "w") as f:
+        f.write(DSM % (1 if opened else 0))
+    with open("/proc/acpi/call") as f:
+        res = " ".join(f.read(120).replace("\0", " ").split())
+    log("_DSM lid=%s -> %s" % ("open" if opened else "closed", res))
+
+
+def current_value(d):
+    f = glob.glob(d + "/input-*-200544")[0]
+    return int(open(glob.glob(f + "/*-value")[0]).read().strip())
+
+
+def records(buf):
+    """Amostras do hid-sensor-custom: usage u32, timestamp u64, len u32, dados."""
+    i = 0
+    while i + 16 <= len(buf):
+        n = int.from_bytes(buf[i + 12:i + 16], "little")
+        if i + 16 + n > len(buf):
+            break
+        yield buf[i + 16:i + 16 + n]
+        i += 16 + n
+    return
+
+
+def main():
+    if os.path.exists(DISABLE):
+        log("desligado por %s" % DISABLE)
+        return 0
+    if not DRY and not os.path.exists("/proc/acpi/call"):
+        os.system("modprobe acpi_call")
+
+    d = None
+    for _ in range(30):
+        d = find_sensor()
+        if d:
+            break
+        time.sleep(1)
+    if not d:
+        log("sensor de tampa não encontrado")
+        return 1
+
+    rep = glob.glob(d + "/feature-*-200316/*-value")
+    if rep:
+        try:
+            sysfs_write(rep[0], REPORTING_THRESHOLD)
+        except OSError as e:
+            log("aviso: reporting-state: %s" % e)
+    # O hid-sensor-custom devolve EINVAL se já estiver ligado.
+    if open(d + "/enable_sensor").read().strip() != "1":
+        sysfs_write(d + "/enable_sensor", 1)
+    dev = "/dev/" + os.path.basename(d)
+    log("sensor %s ativo" % dev)
+
+    # Começa sempre como aberta; corrige se o sensor disser que está fechada.
+    acpi_lid(True)
+    try:
+        if current_value(d) == 1:
+            log("tampa fechada na partida")
+    except (IndexError, OSError, ValueError):
+        pass
+
+    def stop(*_):
+        try:
+            acpi_lid(True)
+        finally:
+            sys.exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    closes = []
+    lid_closed = False
+    started = time.monotonic()
+    fd = os.open(dev, os.O_RDONLY)
+    buf = b""
+    while True:
+        r, _, _ = select.select([fd], [], [], 60)
+        if not r:
+            continue
+        buf += os.read(fd, 4096)
+        for rec in records(buf):
+            if len(rec) < 3 or rec[1] != EVENT_CHANGED:
+                continue
+            closed = rec[-3] == 1   # custom_value_1, antes do custom-usage (2 bytes)
+            if closed == lid_closed:
+                continue
+            lid_closed = closed
+            log("tampa %s" % ("FECHADA" if closed else "aberta"))
+            if closed and time.monotonic() - started < GRACE_S:
+                log("ignorado: menos de %d s desde o início" % GRACE_S)
+                continue
+            if closed:
+                # relógio de parede: conta o tempo suspenso, ao contrário do monotonic
+                now = time.time()
+                closes = [t for t in closes if now - t < WINDOW_S] + [now]
+                if len(closes) > MAX_CLOSES:
+                    log("muitos fechamentos seguidos; parando por segurança")
+                    acpi_lid(True)
+                    return 2
+            acpi_lid(not closed)
+        # mantém só o resto incompleto
+        consumed = 0
+        while consumed + 16 <= len(buf):
+            n = int.from_bytes(buf[consumed + 12:consumed + 16], "little")
+            if consumed + 16 + n > len(buf):
+                break
+            consumed += 16 + n
+        buf = buf[consumed:]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

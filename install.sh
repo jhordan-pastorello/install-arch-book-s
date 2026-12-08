@@ -66,8 +66,16 @@ if [[ ! -e /proc/acpi/call ]]; then
   exit 1
 fi
 
+log "Instalando o serviço do sensor de tampa (ISH -> ACPI LID0)"
+pacman -S --needed --noconfirm python >/dev/null
+install -m 755 "$REPO_DIR/files/galaxybook-lidd" /usr/local/bin/galaxybook-lidd
+install -m 644 "$REPO_DIR/files/galaxybook-lidd.service" /etc/systemd/system/galaxybook-lidd.service
+systemctl daemon-reload
+systemctl enable --now galaxybook-lidd.service
+
 log "Pronto"
 echo "Kernel: ${KVER} (sem alteração)"
 echo "Teste com: galaxybook-lidctl status"
 echo "Suspender pelo caminho da tampa: galaxybook-lidctl close"
-echo "ATENÇÃO: fechar a tampa fisicamente ainda não gera evento neste hardware."
+echo "Fechar a tampa suspende (serviço galaxybook-lidd; ignora a tampa no 1º minuto após o boot)."
+echo "Desligar o serviço: sudo touch /etc/galaxybook-lidd.disable  (ou systemctl disable --now galaxybook-lidd)"

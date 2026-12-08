@@ -13,7 +13,7 @@ Evidências coletadas no Samsung Galaxy Book S com `7.3.6-arch1-1`.
 | `/dev/input/event8` (gpio-keys) | Nenhum evento |
 | `/dev/hidraw3` (sensor hub ISH) | Nenhum report |
 | Backlight / `bl_power` / conector DSI | Constantes |
-| Valores do sensor ISH via sysfs | Constantes |
+| Valores do sensor ISH via sysfs | Constantes **com o sensor desligado** (ver abaixo) |
 | `HALL`, `LIDS`, `LSTE` via `acpi_call` | Constantes |
 | `/proc/acpi/wakeup` | Sem entrada `LID` |
 
@@ -74,3 +74,17 @@ O `files/acpi_call.c` incluído já contém essas correções.
 - Suspensão por inatividade do GNOME funciona.
 - s2idle acorda com interrupções normais (teclado/rede), não especificamente com a tampa.
 - Versão do kernel, UFS HS-G3/DKMS e stack de display foram mantidos.
+
+## Atualização: o sensor de tampa existe no ISH
+
+O sensor HID custom `HID-SENSOR-2000e1` do ISH tem o nome amigável
+**"Lid Closed Detection Sensor"** (modelo `INTEL_GPIO Sensor`). Ele vem com `enable_sensor = 0`,
+por isso os testes acima viam valores constantes. Ligado (`echo 1 > enable_sensor`), ele manda
+amostras em `/dev/HID-SENSOR-2000e1.*`:
+
+- `data-field-custom-value_1` (usage `0x200544`): `1` com a tampa fechada, `0` aberta;
+- `event-sensor-event` (usage `0x200202`): `6` quando o estado muda (`5` nas amostras periódicas);
+- `property-reporting-state` = `2` deixa só os eventos de mudança.
+
+O driver do Windows avisa o firmware pelo `_DSM` função 2 do `ISHD`, que grava `LSTE` e faz
+`Notify(LID0, 0x80)`. O `files/galaxybook-lidd` faz o mesmo no Linux.

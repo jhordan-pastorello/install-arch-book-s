@@ -12,6 +12,11 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
+log "Parando o serviço do sensor de tampa"
+systemctl disable --now galaxybook-lidd.service 2>/dev/null || true
+rm -f /etc/systemd/system/galaxybook-lidd.service /usr/local/bin/galaxybook-lidd
+systemctl daemon-reload
+
 log "Descarregando o acpi_call"
 modprobe -r acpi_call 2>/dev/null || true
 
