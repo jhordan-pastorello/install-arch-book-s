@@ -28,8 +28,12 @@ As notas completas estão em [`docs/RE-NOTES.md`](docs/RE-NOTES.md).
 
 Pré-requisitos:
 
-- kernel `7.3.6-arch1-1` com `linux-headers` (é o único testado);
+- kernel `7.3.6-arch1-1` (é o único testado);
 - o firmware do IPU, que **não** pode ser redistribuído aqui (veja abaixo).
+
+Para o kernel `7.3.6-arch1-1` o repositório traz os módulos **prontos** em `prebuilt/7.3.6-arch1-1/`
+(com `SHA256SUMS`), e o instalador usa esses sem precisar compilar. Em outro kernel, ou com `--build`,
+ele compila a partir de `src/` (precisa de `linux-headers`).
 
 ```bash
 sudo ./camera/scripts/install-camera.sh
@@ -37,7 +41,7 @@ sudo /opt/book-s-camera/scripts/cam-load.sh   # liga agora, sem reiniciar
 cam -l                                         # deve listar "Internal front camera"
 ```
 
-O instalador compila os módulos para o kernel atual, instala tudo em `/opt/book-s-camera`, instala o
+O instalador usa os módulos prontos (ou compila para o kernel atual), instala tudo em `/opt/book-s-camera`, instala o
 ajuste de imagem do libcamera e a regra do WirePlumber, e ativa o serviço `book-s-camera.service`, que
 liga a câmera **depois** do desktop. Se um boot travar no meio do carregamento, os boots seguintes pulam
 a câmera até você apagar `/var/lib/book-s-camera/trying`. Use `--no-autostart` para não ativar o serviço.
@@ -73,6 +77,7 @@ camera/
 │   ├── hi1a1/            driver do sensor Hi-1A1
 │   ├── int346f/          int3472-discrete com o HID INT346F (clock, reset, LED)
 │   └── bridge/           ipu-bridge com o sensor HYV1A11
+├── prebuilt/7.3.6-arch1-1/  módulos prontos (.ko) + SHA256SUMS
 ├── configs/              hi1a1.yaml (libcamera), regra do WirePlumber, serviço systemd
 ├── scripts/              install-camera, cam-load, autostart, uninstall-camera
 └── tools/raw2ppm.py      converte um frame RAW10 em imagem (depuração)
