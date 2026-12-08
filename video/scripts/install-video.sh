@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Instalação completa do caminho de vídeo nativo: i915 + Mesa + configurações.
-# Uso: sudo ./install-video.sh [--yes] [--kernel-src /caminho/para/linux-7.3.6]
+# Uso: sudo ./install-video.sh [--yes] [--kernel-src /caminho/para/linux-7.3.6] [--cstate-seguro]
 set -euo pipefail
 
 VIDEO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KVER_ESPERADO="7.3.6-arch1-1"
 YES=0
 KERNEL_SRC=""
+CSTATE_SEGURO=0
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nERRO: %s\n' "$*" >&2; exit 1; }
@@ -18,6 +19,8 @@ Uso: sudo ./install-video.sh [opções]
   --yes                 Não pede confirmação (use só se você tem backup)
   --kernel-src CAMINHO  Usa uma árvore local do kernel 7.3.6 já baixada
   --workdir CAMINHO     Diretório de trabalho (padrão: /var/tmp/install-arch-book-s-video)
+  --cstate-seguro       Limita a CPU ao C1 (intel_idle.max_cstate=1). Mais estável em
+                        aparelhos onde a suspensão falhar, mas gasta ~25% a mais parado
   --help                Mostra esta ajuda
 
 Variáveis de ambiente:
@@ -34,6 +37,7 @@ while [[ $# -gt 0 ]]; do
     --workdir)
       [[ -n "${2:-}" ]] || die "--workdir precisa de um caminho"
       WORKDIR="$2"; shift 2 ;;
+    --cstate-seguro) CSTATE_SEGURO=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) die "Opção desconhecida: $1" ;;
   esac
@@ -126,11 +130,18 @@ log "Instalando configurações"
 install -m 644 "$VIDEO_DIR/configs/i915-lkf.conf" /etc/modprobe.d/i915-lkf.conf
 install -m 644 "$VIDEO_DIR/configs/99-lkf-runtime-pm.rules" /etc/udev/rules.d/99-lkf-runtime-pm.rules
 
-python3 - <<'PY'
+python3 - "$CSTATE_SEGURO" <<'PY'
 import re
+import sys
 
 caminho = "/etc/default/grub"
-desejadas = "loglevel=3 intel_idle.max_cstate=1 i915.enable_dc=0".split()
+# Por padrão a CPU usa todos os C-states do ACPI (C1, C2 e C3): no aparelho testado
+# o consumo parado caiu de 4,6 W para 3,5 W e a suspensão s2idle voltou em todos os testes.
+# Com --cstate-seguro, volta a trava antiga intel_idle.max_cstate=1.
+seguro = sys.argv[1] == "1"
+desejadas = "loglevel=3 i915.enable_dc=0".split()
+if seguro:
+    desejadas.append("intel_idle.max_cstate=1")
 conteudo = open(caminho, encoding="utf-8").read()
 match = re.search(r'^GRUB_CMDLINE_LINUX_DEFAULT="(.*)"', conteudo, re.M)
 
@@ -140,6 +151,8 @@ if match:
         chave = opcao.split("=")[0]
         atual = [item for item in atual if not (item == chave or item.startswith(chave + "="))]
         atual.append(opcao)
+    if not seguro:
+        atual = [item for item in atual if not item.startswith("intel_idle.max_cstate=")]
     novo = " ".join(atual)
     conteudo = conteudo[:match.start()] + f'GRUB_CMDLINE_LINUX_DEFAULT="{novo}"' + conteudo[match.end():]
 else:

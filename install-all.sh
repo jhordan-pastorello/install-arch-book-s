@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instalação completa: workaround de tampa/suspensão + vídeo/display nativo.
-# Uso: sudo ./install-all.sh [--yes] [--lid-only] [--kernel-src CAMINHO]
+# Uso: sudo ./install-all.sh [--yes] [--lid-only] [--kernel-src CAMINHO] [--cstate-seguro]
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,6 +19,7 @@ Uso: sudo ./install-all.sh [opções]
   --lid-only            Instala apenas o workaround de tampa/suspensão
   --kernel-src CAMINHO  Usa uma árvore local do kernel 7.3.6
   --workdir CAMINHO     Diretório de trabalho do build de vídeo
+  --cstate-seguro       Limita a CPU ao C1 (intel_idle.max_cstate=1), ver video/docs/INSTALL.md
   --help                Mostra esta ajuda
 USO
 }
@@ -30,6 +31,7 @@ while [[ $# -gt 0 ]]; do
     --kernel-src|--workdir)
       [[ -n "${2:-}" ]] || die "$1 precisa de um valor"
       EXTRA_ARGS+=("$1" "$2"); shift 2 ;;
+    --cstate-seguro) EXTRA_ARGS+=("$1"); shift ;;
     --help|-h) usage; exit 0 ;;
     *) die "Opção desconhecida: $1" ;;
   esac

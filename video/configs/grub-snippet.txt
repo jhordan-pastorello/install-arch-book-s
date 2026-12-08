@@ -1,11 +1,18 @@
-# /etc/default/grub
-GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 intel_idle.max_cstate=1 i915.enable_dc=0"
+# /etc/default/grub (padrão: C-states livres)
+GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 i915.enable_dc=0"
+
+# Modo seguro (install-video.sh --cstate-seguro):
+# GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 intel_idle.max_cstate=1 i915.enable_dc=0"
 
 # Then: sudo grub-mkconfig -o /boot/grub/grub.cfg
 
 # Why:
-#   intel_idle.max_cstate=1  Lakefield is unknown to intel_idle; deeper
-#                            states were implicated in failed s2idle resumes.
 #   i915.enable_dc=0         Display C-states off; needed together with
 #                            runtime PM off for a reliable DSI resume.
 #   loglevel=3               Keeps the boot console readable on tty1.
+#   intel_idle.max_cstate=1  Optional. Lakefield is unknown to intel_idle, so it
+#                            uses the ACPI _CST states (C1, C2, C3). The cap was
+#                            added because deeper states were suspected in failed
+#                            s2idle resumes. Without it, idle power dropped from
+#                            4.6 W to 3.5 W and 7 s2idle cycles (34 s to 5.5 min)
+#                            all resumed; see video/docs/TEST-RESULTS.md.

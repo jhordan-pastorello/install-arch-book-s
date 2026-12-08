@@ -120,8 +120,13 @@ Não mantenha `books-gpu-id.service` habilitado: com o ID real no Mesa não é p
 Parâmetros do kernel (`/etc/default/grub`), seguidos de `sudo grub-mkconfig -o /boot/grub/grub.cfg`:
 
 ```text
-GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 intel_idle.max_cstate=1 i915.enable_dc=0"
+GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 i915.enable_dc=0"
 ```
+
+A trava `intel_idle.max_cstate=1` agora é **opcional** (`install-video.sh --cstate-seguro`).
+Sem ela a CPU usa os C-states C1, C2 e C3 do ACPI e o consumo parado cai cerca de 25%
+(medição em `TEST-RESULTS.md`). Use a trava só se a suspensão falhar no seu aparelho;
+uma entrada extra no GRUB com ela é um jeito prático de ter um "modo seguro" no menu.
 
 `/etc/modprobe.d/i915-lkf.conf`:
 
