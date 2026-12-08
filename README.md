@@ -35,7 +35,8 @@ Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Lin
 | Câmera | Câmera frontal (Hi-1A1 + IPU Lakefield) | ✅ Funciona | driver novo por engenharia reversa; libcamera + PipeWire; ver [`camera/`](camera/README.md) |
 | Câmera | Firefox / Meet | ✅ Funciona | `media.webrtc.camera.allow-pipewire = true`; ~24 fps, debayer na GPU |
 | Digital | Leitor CanvasBio CB2100 (SPI) | ✅ Funciona | driver novo `canvasbio_spi` por engenharia reversa + motor de comparação do projeto CB2000; ver [`fingerprint/`](fingerprint/README.md) |
-| Digital | Cadastro / verificação / sudo | ✅ Funciona | 15 toques; dedo certo 6/6 aceito, outros dedos 6/6 recusados; login GDM não testado |
+| Digital | Cadastro / verificação / sudo / desbloqueio | ✅ Funciona | 15 toques; dedo certo 6/6 aceito, outros dedos 6/6 recusados; desbloqueia a tela do Noctalia (niri) |
+| Digital | Primeira entrada no GDM | ⚠ Só senha | o GNOME 51 só usa a digital para desbloquear (o chaveiro precisa da senha) |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |

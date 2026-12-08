@@ -24,7 +24,8 @@ imagem como parâmetro e funciona com os 112×96 do CB2100.
 | Cadastro | ✅ Funciona | 15 toques, pelas Configurações do GNOME ou `fprintd-enroll` |
 | Verificação | ✅ Funciona | teste: dedo cadastrado aceito 6 de 6; outros dedos recusados 6 de 6 |
 | sudo | ✅ Funciona | `install-fingerprint.sh --sudo`; espera o dedo por 10 s e depois pede a senha |
-| Login GDM | ⚠ Não testado | o GDM já tem o perfil PAM `gdm-fingerprint` e oferece a digital com um dedo cadastrado |
+| Desbloqueio da tela | ✅ Funciona | testado na tela de bloqueio do Noctalia (niri), que fala direto com o fprintd |
+| Primeira entrada no GDM | ⚠ Só senha | no GNOME 51 o `gdm-fingerprint` só é usado para desbloquear (`_reauthOnly`), porque o chaveiro precisa da senha |
 | Recompilação automática | ✅ Funciona | gancho do pacman recompila o libfprint quando o pacote oficial é atualizado |
 
 ## Como funciona
