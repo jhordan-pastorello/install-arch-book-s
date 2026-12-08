@@ -1,0 +1,12 @@
+[Unit]
+Description=Galaxy Book S front camera (IPU 8086:9830 + Hi-1A1)
+After=graphical.target
+ConditionPathExists=/opt/book-s-camera/scripts/autostart.sh
+
+[Service]
+Type=oneshot
+ExecStart=/opt/book-s-camera/scripts/autostart.sh
+TimeoutStartSec=120
+
+[Install]
+WantedBy=graphical.target

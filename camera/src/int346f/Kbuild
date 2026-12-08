@@ -1,0 +1,2 @@
+obj-m += int346f-discrete.o
+int346f-discrete-y := discrete.o discrete_quirks.o clk_and_regulator.o led.o

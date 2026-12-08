@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: CC0-1.0
+# Galaxy Book S (Hi-1A1). Black level medido: 64 em 10 bits (64 << 6 = 4096 em 16 bits).
+# CCM só como ajuste de tom: azul +10% (pedido do usuário; o AWB cinza deixava a imagem um pouco amarelada/verde).
+%YAML 1.1
+---
+version: 1
+algorithms:
+  - BlackLevel:
+      blackLevel: 4096
+  - Awb:
+  - Ccm:
+      ccms:
+        - ct: 6500
+          ccm: [ 1.00, 0.00, 0.00,
+                 0.00, 1.00, 0.00,
+                 0.00, 0.00, 1.10 ]
+  - Adjust:
+  - Agc:
+...

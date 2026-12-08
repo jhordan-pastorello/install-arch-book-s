@@ -1,3 +1,5 @@
+> **Atualização (2026-12-08):** a câmera passou a funcionar com um driver novo feito por engenharia reversa. Veja [`camera/README.md`](../../camera/README.md). O diagnóstico abaixo ficou como histórico.
+
 # Estado da câmera interna (Galaxy Book S, kernel 7.3.6)
 
 Este arquivo é um acompanhamento da contribuição de i915/display. Ele **não** altera o UFS HS-G3/DKMS nem os patches de display, e o kernel continua `7.3.6-arch1-1`. A câmera está fora de escopo e não funciona; o diagnóstico está preservado aqui para quem quiser continuar.

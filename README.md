@@ -35,8 +35,8 @@ Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Lin
 | Vídeo | Suspend/resume com i915 | ✅ Funciona | mesmo boot ID, 0 erros de I/O no UFS |
 | Vídeo | Display externo DP/HDMI | ⚠️ Não testado | não houve teste físico nesta sessão |
 | Vídeo | Tela apaga ao fechar a tampa | ⚠️ EC/firmware | acontece, mas sem notificação ao Linux |
-| Câmera | Câmera interna / webcam | ❌ Não funciona | IPU4/ISH sem caminho funcional; abandonada a pedido |
-| Câmera | `CAMERA-STATUS.md` | ✅ Publicado | diagnóstico preservado em `video/docs/` |
+| Câmera | Câmera frontal (Hi-1A1 + IPU Lakefield) | ✅ Funciona | driver novo por engenharia reversa; libcamera + PipeWire; ver [`camera/`](camera/README.md) |
+| Câmera | Firefox / Meet | ✅ Funciona | `media.webrtc.camera.allow-pipewire = true`; ~24 fps, debayer na GPU |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
@@ -67,7 +67,8 @@ install-arch-book-s/
 ├── install.sh                só tampa/suspensão
 ├── uninstall.sh              remove só tampa/suspensão
 ├── files/                    source e arquivos do acpi_call/helper
-└── video/                    pacote completo de vídeo/display
+├── video/                    pacote completo de vídeo/display
+└── camera/                   câmera frontal: drivers, libcamera, PipeWire, serviço de boot
     ├── README.md
     ├── docs/                 instalação manual, testes e status da câmera
     ├── patches/              patches i915 0001–0007, Mesa 0008 e patch único
@@ -105,6 +106,15 @@ Depois da instalação:
 systemctl reboot
 sudo galaxybook-lidctl status
 sudo ./video/scripts/verify.sh
+```
+
+### Câmera frontal
+
+A câmera tem instalador próprio, porque precisa do firmware do Windows (não redistribuível).
+Veja [`camera/README.md`](camera/README.md):
+
+```bash
+sudo ./camera/scripts/install-camera.sh
 ```
 
 ### Instalar apenas uma parte
