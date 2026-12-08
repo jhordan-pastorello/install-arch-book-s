@@ -27,8 +27,12 @@ if [[ ! -d "$WORKDIR/mesa-pkg" ]]; then
   log "Baixando o PKGBUILD oficial do Mesa ($TAG)"
   curl -fL --retry 3 -o "$WORKDIR/mesa-${TAG}.tar.gz" "$URL"
   rm -rf "$WORKDIR/mesa-pkg"
+  # O GitLab nomeia a pasta como <projeto>-<tag>-<commit>; pega o nome real do tarball.
+  TOPO="$(tar -tzf "$WORKDIR/mesa-${TAG}.tar.gz" | head -1 | cut -d/ -f1)"
+  [[ -n "$TOPO" ]] || die "Tarball do PKGBUILD vazio ou inválido"
+  rm -rf "${WORKDIR:?}/$TOPO"
   tar -xf "$WORKDIR/mesa-${TAG}.tar.gz" -C "$WORKDIR"
-  mv "$WORKDIR/$TAG" "$WORKDIR/mesa-pkg"
+  mv "$WORKDIR/$TOPO" "$WORKDIR/mesa-pkg"
 else
   log "Reaproveitando $WORKDIR/mesa-pkg"
 fi
@@ -38,36 +42,31 @@ cp -a "$PATCH_ORIGEM" "$WORKDIR/mesa-pkg/$PATCH_DESTINO"
 log "Adicionando o patch ao PKGBUILD"
 python3 - "$WORKDIR/mesa-pkg/PKGBUILD" "$WORKDIR/mesa-pkg/$PATCH_DESTINO" <<'PY'
 import hashlib
+import os
 import sys
 
+# O PKGBUILD do Mesa acrescenta os crates Rust a source=() num loop depois da lista
+# principal. Inserir o patch no meio de source=() e as somas no fim dos arrays de
+# checksum desalinha tudo. Por isso o patch e as somas vao juntos no fim do arquivo,
+# com +=, e ficam sempre na ultima posicao dos tres arrays. O prepare() aplica todo
+# *.patch de source=().
 pkgbuild, patch = sys.argv[1], sys.argv[2]
-text = open(pkgbuild, encoding="utf-8").read()
+nome = os.path.basename(patch)
 dados = open(patch, "rb").read()
-digest_sha = hashlib.sha256(dados).hexdigest()
-digest_b2 = hashlib.blake2b(dados).hexdigest()
+sha = hashlib.sha256(dados).hexdigest()
+b2 = hashlib.blake2b(dados).hexdigest()
 
-
-def adicionar_bloco(conteudo, nome, linha, marcador):
-    inicio = conteudo.index(nome + "=(")
-    abre = conteudo.index("(", inicio)
-    nivel, i = 1, abre + 1
-    while nivel:
-        if conteudo[i] == "(":
-            nivel += 1
-        elif conteudo[i] == ")":
-            nivel -= 1
-        i += 1
-    fecha = i - 1
-    bloco = conteudo[abre + 1:fecha]
-    if marcador in bloco:
-        return conteudo
-    return conteudo[:fecha].rstrip() + "\n  " + linha + "\n" + conteudo[fecha:]
-
-
-text = adicionar_bloco(text, "source", "0008-mesa-iris-add-lakefield-9840.patch", "0008-mesa-iris-add-lakefield-9840.patch")
-text = adicionar_bloco(text, "sha256sums", "'" + digest_sha + "'", digest_sha)
-text = adicionar_bloco(text, "b2sums", "'" + digest_b2 + "'", digest_b2)
-open(pkgbuild, "w", encoding="utf-8").write(text)
+linhas = open(pkgbuild, encoding="utf-8").read().splitlines()
+marca = "# install-arch-book-s: patch Lakefield 9840"
+# Remove edicoes anteriores (inclusive do formato antigo) para poder rodar de novo.
+limpas = [l for l in linhas if nome not in l and sha not in l and b2 not in l and l != marca]
+limpas += [
+    marca,
+    "source+=(" + nome + ")",
+    "sha256sums+=('" + sha + "')",
+    "b2sums+=('" + b2 + "')",
+]
+open(pkgbuild, "w", encoding="utf-8").write("\n".join(limpas) + "\n")
 PY
 
 bash -n "$WORKDIR/mesa-pkg/PKGBUILD" || die "PKGBUILD gerado inválido"
@@ -80,8 +79,35 @@ fi
 
 log "Instalando dependências de build e reconstruindo o Mesa (pode demorar)"
 pacman -S --needed --noconfirm base-devel >/dev/null
+
+# O makepkg não roda como root (a opção --asroot saiu no pacman 4.2).
+# Compila como o usuário que chamou o sudo ou, sem ele, como um usuário de build temporário.
+BUILD_USER="${SUDO_USER:-}"
+if [[ -z "$BUILD_USER" || "$BUILD_USER" == root ]]; then
+  BUILD_USER=lkf-mesa-build
+  id "$BUILD_USER" >/dev/null 2>&1 || useradd -r -M -d "$WORKDIR" -s /usr/bin/nologin "$BUILD_USER"
+fi
+chmod 755 "$WORKDIR"
+chown -R "$BUILD_USER:" "$WORKDIR/mesa-pkg"
 cd "$WORKDIR/mesa-pkg"
-makepkg -s --asroot --skippgpcheck --noconfirm -i
+
+log "Instalando as dependências do PKGBUILD"
+mapfile -t DEPS < <(runuser -u "$BUILD_USER" -- makepkg --printsrcinfo \
+  | awk -F' = ' '/^[[:space:]]+(make)?depends = /{print $2}' | sort -u)
+pacman -S --needed --noconfirm --asdeps "${DEPS[@]}"
+
+log "Compilando como $BUILD_USER"
+runuser -u "$BUILD_USER" -- makepkg -f --nodeps --nocheck --skippgpcheck --noconfirm
+
+log "Instalando só os pacotes do Mesa que já estão no sistema"
+INSTALAR=()
+while read -r f; do
+  [[ -f $f ]] || continue
+  n=$(pacman -Qqp "$f")
+  if [[ $n == mesa ]] || pacman -Qq "$n" >/dev/null 2>&1; then INSTALAR+=("$f"); fi
+done < <(runuser -u "$BUILD_USER" -- makepkg --packagelist)
+[[ ${#INSTALAR[@]} -gt 0 ]] || die "Nenhum pacote do Mesa foi gerado"
+pacman -U --noconfirm "${INSTALAR[@]}"
 
 log "Mesa reconstruído e instalado"
 echo "Verifique com: strings /usr/lib/libgallium-26.3.1*.so | grep 'LKF GT2'"
