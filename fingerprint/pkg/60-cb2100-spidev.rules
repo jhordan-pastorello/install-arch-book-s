@@ -1,0 +1,3 @@
+# CanvasBio CB2100 (Galaxy Book S): expõe o leitor de digital como /dev/spidevX.Y
+# para o driver canvasbio_spi do libfprint.
+ACTION=="add", SUBSYSTEM=="spi", ENV{MODALIAS}=="acpi:CB2100:*", ATTR{driver_override}="spidev", RUN+="/usr/bin/modprobe spidev", RUN+="/bin/sh -c 'echo %k > /sys/bus/spi/drivers/spidev/bind 2>/dev/null || true'"

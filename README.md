@@ -37,6 +37,8 @@ Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Lin
 | Vídeo | Tela apaga ao fechar a tampa | ⚠️ EC/firmware | acontece, mas sem notificação ao Linux |
 | Câmera | Câmera frontal (Hi-1A1 + IPU Lakefield) | ✅ Funciona | driver novo por engenharia reversa; libcamera + PipeWire; ver [`camera/`](camera/README.md) |
 | Câmera | Firefox / Meet | ✅ Funciona | `media.webrtc.camera.allow-pipewire = true`; ~24 fps, debayer na GPU |
+| Digital | Leitor CanvasBio CB2100 (SPI) | ✅ Captura funciona | driver novo `canvasbio_spi` por engenharia reversa; fprintd reconhece; ver [`fingerprint/`](fingerprint/README.md) |
+| Digital | Cadastro / login / sudo | ⚠ Em teste | GDM ativa sozinho com dedo cadastrado; sudo precisa de uma linha no PAM |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
@@ -68,7 +70,8 @@ install-arch-book-s/
 ├── uninstall.sh              remove só tampa/suspensão
 ├── files/                    source e arquivos do acpi_call/helper
 ├── video/                    pacote completo de vídeo/display
-└── camera/                   câmera frontal: drivers, libcamera, PipeWire, serviço de boot
+├── camera/                   câmera frontal: drivers, libcamera, PipeWire, serviço de boot
+└── fingerprint/              leitor de digital CB2100: driver libfprint, recompilação automática
     ├── README.md
     ├── docs/                 instalação manual, testes e status da câmera
     ├── patches/              patches i915 0001–0007, Mesa 0008 e patch único
@@ -115,6 +118,16 @@ Veja [`camera/README.md`](camera/README.md):
 
 ```bash
 sudo ./camera/scripts/install-camera.sh
+```
+
+### Leitor de digital
+
+O driver vai dentro do libfprint, que é recompilado sozinho (gancho do pacman) quando o pacote
+oficial é atualizado. Veja [`fingerprint/README.md`](fingerprint/README.md):
+
+```bash
+sudo ./fingerprint/scripts/install-fingerprint.sh
+fprintd-enroll
 ```
 
 ### Instalar apenas uma parte

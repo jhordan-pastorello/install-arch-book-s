@@ -1,0 +1,11 @@
+# Quando o libfprint oficial for atualizado, recompila com o driver do CB2100.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = libfprint
+
+[Action]
+Description = Agendando recompilação do libfprint com o driver CB2100...
+When = PostTransaction
+Exec = /usr/bin/systemctl start --no-block book-s-fingerprint-rebuild.service

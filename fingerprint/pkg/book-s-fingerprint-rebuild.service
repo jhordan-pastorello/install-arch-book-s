@@ -1,0 +1,10 @@
+[Unit]
+Description=Recompila o libfprint com o driver do leitor CB2100 (Galaxy Book S)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/book-s-fingerprint/rebuild.sh
+Nice=10
+TimeoutStartSec=1h
