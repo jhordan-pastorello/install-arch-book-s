@@ -11,19 +11,22 @@ que o kernel escolhe (`snd_soc_avs`, o DSP da Intel) não consegue carregar o fi
 | --- | --- | --- |
 | Fone de ouvido (saída) | ✅ Funciona | `snd_hda_intel` com o ID `8086:98c8` ensinado como Ice Lake; testado depois de reiniciar |
 | Microfone do fone | ⚠ Não testado | entrada `Mic` (pino 0x18) do mesmo codec |
-| Alto-falantes internos | ❌ Não funciona | o amplificador não é ligado (veja abaixo) |
+| Alto-falantes internos | ✅ Funciona | estéreo, 4 amplificadores; `book-s-alc298.fw` reaplicado em todo boot e quando o áudio volta da economia de energia |
 | Microfone embutido (DMIC) | ❌ Não funciona | passa pelo DSP da Intel, que no modo de teste grava só zeros |
 
-## Instalação (fone)
+## Instalação
 
 ```bash
 sudo ./audio/scripts/install-audio.sh
 ```
 
-Instala dois arquivos e aplica na hora:
+Instala três arquivos e aplica na hora:
 
 - `configs/book-s-audio.conf` (`/etc/modprobe.d/`): `dsp_driver=1` (usa o driver HDA comum, não o
   DSP) e `snd_hda_intel model=144d:c824`, o ajuste "Samsung ELECTRONICS" do ALC298 do kernel.
+- `configs/book-s-alc298.fw` (`/lib/firmware/`): ajustes de coeficiente do codec copiados do driver do
+  Windows e a ligação dos 4 amplificadores dos alto-falantes. O `snd_hda_intel` carrega com
+  `patch=book-s-alc298.fw`.
 - `configs/60-book-s-audio.rules` (`/etc/udev/rules.d/`): ensina o ID `8086:98c8` ao
   `snd_hda_intel` com o `driver_data` de Ice Lake.
 
@@ -32,7 +35,35 @@ o driver de som é trocado.
 
 Desinstalar: `sudo ./audio/scripts/uninstall-audio.sh`.
 
-## O que foi descoberto sobre os alto-falantes e o microfone
+## Como os alto-falantes foram ligados
+
+Os alto-falantes usam **4 amplificadores inteligentes** atrás do codec, acessados pelo "túnel" de
+coeficientes do ALC298 (nó `0x20`: `0x22` escolhe o amplificador, `0x23` o registrador, `0x25` o
+valor, `0x26 = 0xb011` grava). É a mesma família do ajuste `alc298-samsung-amp-v2` do kernel, mas
+com outros endereços e canais:
+
+| Amplificador | Alto-falante | Canal configurado |
+| --- | --- | --- |
+| `0x39` | direito | direito |
+| `0x38` | direito | direito |
+| `0x3c` | esquerdo | esquerdo |
+| `0x3d` | esquerdo | esquerdo |
+
+O ajuste do kernel usa `0x38` como esquerdo e não toca no `0x3c`/`0x3d` com essa configuração, por
+isso só saía som de um lado ou nenhum.
+
+Os dados vieram do **Windows rodando a partir de um pendrive** (instalado numa VM sem acesso ao
+hardware, depois copiado para o pendrive e ligado no notebook) com o `RtHDDump` do driver Realtek
+Samsung 6.0.9956.1. O dump está em [`docs/windows-dump/RtHDDump-codec.txt`](docs/windows-dump/RtHDDump-codec.txt).
+Ele mostrou o amplificador `0x39` com `0x203a`/`0x23ff` e 16 coeficientes do codec diferentes do
+Linux (`0x03 0x05 0x08 0x0e 0x0f 0x10 0x29 0x2a 0x2b 0x2d 0x2e 0x32 0x4e 0x50 0x55 0x80`), que
+o `book-s-alc298.fw` também aplica. Os amplificadores de cada lado foram achados tocando um tom só
+no canal esquerdo ou só no direito e ligando um endereço por vez, a partir de um boot limpo.
+
+Para testar sem reiniciar: `sudo ./audio/scripts/speakers-on.sh`.
+
+## Histórico da investigação
+
 
 Resumo; os detalhes estão em [`docs/RE-NOTES.md`](docs/RE-NOTES.md).
 

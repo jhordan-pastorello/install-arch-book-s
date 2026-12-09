@@ -38,7 +38,8 @@ Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Lin
 | Digital | Cadastro / verificação / sudo / desbloqueio | ✅ Funciona | 15 toques; dedo certo 6/6 aceito, outros dedos 6/6 recusados; desbloqueia a tela do Noctalia (niri) |
 | Digital | Primeira entrada no GDM | ⚠ Só senha | o GNOME 51 só usa a digital para desbloquear (o chaveiro precisa da senha) |
 | Áudio | Fone de ouvido | ✅ Funciona | driver HDA comum com o ID do Lakefield ensinado como Ice Lake; ver [`audio/`](audio/README.md) |
-| Áudio | Alto-falantes e microfone embutido | ❌ Não funciona | amplificador não é ligado; o DSP da Intel sobe com o firmware do Windows, mas sem som; em investigação |
+| Áudio | Alto-falantes | ✅ Funciona | estéreo com 4 amplificadores ligados pelo codec (`book-s-alc298.fw`); testado após reiniciar; ver [`audio/`](audio/README.md) |
+| Áudio | Microfone embutido | ❌ Não funciona | passa pelo DSP da Intel; em investigação |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
@@ -72,7 +73,7 @@ install-arch-book-s/
 ├── video/                    pacote completo de vídeo/display
 ├── camera/                   câmera frontal: drivers, libcamera, PipeWire, serviço de boot
 ├── fingerprint/              leitor de digital CB2100: driver libfprint, recompilação automática
-└── audio/                    áudio: fone de ouvido (alto-falantes ainda não)
+└── audio/                    áudio: alto-falantes e fone de ouvido (microfone embutido ainda não)
     ├── README.md
     ├── docs/                 instalação manual, testes e status da câmera
     ├── patches/              patches i915 0001–0007, Mesa 0008 e patch único
@@ -131,9 +132,9 @@ sudo ./fingerprint/scripts/install-fingerprint.sh --sudo
 fprintd-enroll
 ```
 
-### Áudio (só o fone)
+### Áudio (alto-falantes e fone)
 
-Os alto-falantes e o microfone embutido ainda não funcionam. Veja
+O microfone embutido ainda não funciona. Veja
 [`audio/README.md`](audio/README.md):
 
 ```bash
