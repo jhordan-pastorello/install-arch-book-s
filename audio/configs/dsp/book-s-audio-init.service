@@ -1,0 +1,12 @@
+[Unit]
+Description=Galaxy Book S: alto-falantes e microfone (modo DSP)
+After=systemd-udev-settle.service sound.target
+Wants=sound.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/book-s-audio-init
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

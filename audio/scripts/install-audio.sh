@@ -34,6 +34,8 @@ if [[ $YES -eq 0 ]]; then
 fi
 
 log "Configuração"
+systemctl disable --now book-s-audio-init.service 2>/dev/null || true
+rm -f /etc/systemd/system/book-s-audio-init.service /usr/local/bin/book-s-audio-init
 install -Dm644 "$ROOT/configs/book-s-alc298.fw" /lib/firmware/book-s-alc298.fw
 install -Dm644 "$ROOT/configs/book-s-audio.conf" /etc/modprobe.d/book-s-audio.conf
 install -Dm644 "$ROOT/configs/60-book-s-audio.rules" /etc/udev/rules.d/60-book-s-audio.rules

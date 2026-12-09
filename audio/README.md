@@ -12,9 +12,34 @@ que o kernel escolhe (`snd_soc_avs`, o DSP da Intel) não consegue carregar o fi
 | Fone de ouvido (saída) | ✅ Funciona | `snd_hda_intel` com o ID `8086:98c8` ensinado como Ice Lake; testado depois de reiniciar |
 | Microfone do fone | ⚠ Não testado | entrada `Mic` (pino 0x18) do mesmo codec |
 | Alto-falantes internos | ✅ Funciona | estéreo, 4 amplificadores; `book-s-alc298.fw` reaplicado em todo boot e quando o áudio volta da economia de energia |
-| Microfone embutido (DMIC) | ❌ Não funciona | passa pelo DSP da Intel, que no modo de teste grava só zeros |
+| Microfone embutido (DMIC) | ✅ Funciona no modo DSP | o controle `DMIC Volume` do avs começa em 0 (gravava só zeros); o serviço põe no máximo |
 
-## Instalação
+## Dois modos
+
+| Modo | Instalador | Alto-falantes | Fone | Microfone embutido | Precisa |
+| --- | --- | --- | --- | --- | --- |
+| **DSP (recomendado)** | `install-audio-dsp.sh <firmware>` | ✅ | ✅ | ✅ | firmware do DSP do pacote Intel SST do Windows |
+| HDA | `install-audio.sh` | ✅ | ✅ | ❌ | nada |
+
+### Modo DSP (tudo funcionando)
+
+```bash
+sudo ./audio/scripts/install-audio-dsp.sh ~/Downloads/dsp_fw_release.bin
+sudo reboot
+```
+
+- Firmware: `Fw/dsp_fw_release.bin` (10.28.0.7068) do pacote **Intel SST 10.28.0.9174** do catálogo do
+  Microsoft Update (`VEN_8086&DEV_98C8`). O firmware do `linux-firmware` é recusado pela ROM do Lakefield.
+  Ele não é redistribuível, por isso não está aqui.
+- `configs/dsp/book-s-audio.conf`: `snd_intel_dspcfg dsp_driver=4` (driver `snd_soc_avs` do kernel).
+- `book-s-audio-init.service` (`configs/dsp/book-s-audio-init`): acha o codec ALC298, manda os mesmos
+  verbos do `book-s-alc298.fw` (amplificadores) e os registra em `init_verbs`, que o kernel reaplica
+  quando o codec acorda. Também põe `DMIC Volume` no máximo.
+- O PipeWire mostra o microfone como `avs_dmic` (2 canais, 48 kHz).
+
+Depois de trocar de modo, **reinicie**: a ROM do DSP só aceita o firmware num boot limpo.
+
+### Modo HDA (sem microfone embutido)
 
 ```bash
 sudo ./audio/scripts/install-audio.sh

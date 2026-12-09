@@ -1,0 +1,17 @@
+#!/bin/sh
+# Galaxy Book S (modo DSP/avs): liga os 4 amplificadores do ALC298 e o volume do microfone embutido.
+# Os verbos também ficam em init_verbs, que o driver reaplica quando o codec acorda.
+VERBS=/usr/local/share/book-s-audio/book-s-alc298.verbs
+for i in $(seq 40); do
+  H=$(grep -l 0x10ec0298 /sys/class/sound/hwC*D0/vendor_id 2>/dev/null | head -1)
+  [ -n "$H" ] && grep -q DMIC /proc/asound/cards && break
+  sleep 0.5
+done
+[ -n "$H" ] || { echo "codec ALC298 não encontrado"; exit 1; }
+D=$(dirname "$H"); DEV=/dev/snd/$(basename "$D")
+if [ "$(wc -l < "$D/init_verbs")" -lt 10 ]; then
+  while read -r a b c; do echo "$a $b $c" > "$D/init_verbs"; done < "$VERBS"
+fi
+while read -r a b c; do hda-verb "$DEV" "$a" "$b" "$c" >/dev/null 2>&1; done < "$VERBS"
+amixer -q -c DMIC cset name='DMIC Volume' 2147483647 || echo "aviso: DMIC Volume não ajustado"
+echo "book-s-audio: amplificadores e microfone prontos ($DEV)"

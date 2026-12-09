@@ -39,7 +39,7 @@ Setup completo para **Samsung Galaxy Book S** (Intel Lakefield) rodando Arch Lin
 | Digital | Primeira entrada no GDM | ⚠ Só senha | o GNOME 51 só usa a digital para desbloquear (o chaveiro precisa da senha) |
 | Áudio | Fone de ouvido | ✅ Funciona | driver HDA comum com o ID do Lakefield ensinado como Ice Lake; ver [`audio/`](audio/README.md) |
 | Áudio | Alto-falantes | ✅ Funciona | estéreo com 4 amplificadores ligados pelo codec (`book-s-alc298.fw`); testado após reiniciar; ver [`audio/`](audio/README.md) |
-| Áudio | Microfone embutido | ❌ Não funciona | passa pelo DSP da Intel; em investigação |
+| Áudio | Microfone embutido | ✅ Funciona | modo DSP (`avs` + firmware SST do Windows); o `DMIC Volume` começava em 0; ver [`audio/`](audio/README.md) |
 | Entrada | Teclado / touchpad / mouse | ⚠️ Enumerados | presentes como `event9`, `event13`, `event14` |
 | Entrada | Botão power | ✅ Funciona | também usado para acordar do s2idle |
 | Rede | Wi-Fi `wlp1s0` | ✅ Funciona | SSH e ciclos suspend/resume observados |
@@ -73,7 +73,7 @@ install-arch-book-s/
 ├── video/                    pacote completo de vídeo/display
 ├── camera/                   câmera frontal: drivers, libcamera, PipeWire, serviço de boot
 ├── fingerprint/              leitor de digital CB2100: driver libfprint, recompilação automática
-└── audio/                    áudio: alto-falantes e fone de ouvido (microfone embutido ainda não)
+└── audio/                    áudio: alto-falantes, fone e microfone embutido
     ├── README.md
     ├── docs/                 instalação manual, testes e status da câmera
     ├── patches/              patches i915 0001–0007, Mesa 0008 e patch único
@@ -132,12 +132,14 @@ sudo ./fingerprint/scripts/install-fingerprint.sh --sudo
 fprintd-enroll
 ```
 
-### Áudio (alto-falantes e fone)
+### Áudio (alto-falantes, fone e microfone)
 
-O microfone embutido ainda não funciona. Veja
+Para o microfone embutido use o modo DSP (`install-audio-dsp.sh`). Veja
 [`audio/README.md`](audio/README.md):
 
 ```bash
+sudo ./audio/scripts/install-audio-dsp.sh ~/Downloads/dsp_fw_release.bin   # tudo, inclusive microfone
+# ou, sem microfone embutido e sem firmware do Windows:
 sudo ./audio/scripts/install-audio.sh
 ```
 
